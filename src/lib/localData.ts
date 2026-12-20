@@ -24,7 +24,7 @@
  * po smazání všech dat zůstal na serveru osiřelý záznam, ke
  * kterému už zařízení nemá klíč. Serverový účet ani jiná data
  * na serveru tohle NEMAŽE — ty se mažou zvlášť v nastavení
- * Rodič a účet. Po smazání volající stránku
+ * Účet rodiče (Synthesis ID). Po smazání volající stránku
  * znovu načte, takže aplikace naběhne jako po první instalaci
  * (intro, nový PIN, přihlášení znovu).
  */

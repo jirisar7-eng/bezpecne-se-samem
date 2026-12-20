@@ -273,6 +273,15 @@ function validateProfileInner(value: unknown): ChildProfile {
         ? p.name.slice(0, MAX_SHORT_TEXT)
         : "Dítě",
     age: validateAge(p.age),
+    // Rok narození (Synthesis ID fáze 3): jen celý rok 1900–letos,
+    // přesné datum ani jiný tvar se nepropustí.
+    birthYear:
+      typeof p.birthYear === "number" &&
+      Number.isInteger(p.birthYear) &&
+      p.birthYear >= 1900 &&
+      p.birthYear <= new Date().getFullYear()
+        ? p.birthYear
+        : null,
     avatar: validateAvatar(p.avatar, "sam"),
     street: asString(p.street, "", MAX_SHORT_TEXT),
     houseNumber: asString(p.houseNumber, "", MAX_SHORT_TEXT),
@@ -289,6 +298,14 @@ function validateProfileInner(value: unknown): ChildProfile {
   if (audience) profile.audience = audience;
   const learningMode = validateLearningMode(p.learningMode);
   if (learningMode) profile.learningMode = learningMode;
+  if (
+    p.ageCategory === "preschool" ||
+    p.ageCategory === "school" ||
+    p.ageCategory === "adult" ||
+    p.ageCategory === "senior"
+  ) {
+    profile.ageCategory = p.ageCategory;
+  }
   if (typeof p.updatedAt === "string") profile.updatedAt = p.updatedAt.slice(0, 64);
   if (typeof p.deletedAt === "string") profile.deletedAt = p.deletedAt.slice(0, 64);
   return profile;

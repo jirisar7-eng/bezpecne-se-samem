@@ -24,6 +24,7 @@
  */
 
 import type { AppLanguage, Progress } from "../types";
+import { optionOrder } from "./optionOrder";
 
 /** Text v češtině i slovenštině — SK překlad je součástí dat modulu. */
 export interface LocalizedText {
@@ -176,6 +177,77 @@ export function isLearningMode(value: unknown): value is LearningMode {
   );
 }
 
+/**
+ * Vynucení předškolního režimu (P1-3 auditu 14. 12. 2026):
+ * volný AI hovor i skutečné volání jsou v předškolním režimu
+ * nedostupné bez ohledu na globální přepínače správce.
+ * Ostatní režimy rozhoduje globální přepínač (a u skutečného
+ * volání navíc jeho vlastní, dosud vždy vypnutá brána).
+ */
+export function canUseFreeCall(mode: LearningMode, globalEnabled: boolean): boolean {
+  return globalEnabled && mode !== "preschool" && LEARNING_MODE_CONFIGS[mode].withAdult === false;
+}
+
+export function canUseRealCall(mode: LearningMode, globalEnabled: boolean): boolean {
+  return globalEnabled && mode !== "preschool";
+}
+
+/**
+ * Pořadí odpovědí aktivity (P1-1 auditu): deterministické podle
+ * aktivity a profilu, takže je při opakování stejné a
+ * předvídatelné, ale správná odpověď není vždy první a pozice
+ * se mezi aktivitami liší. Cestu „Nevím" přidává rozhraní vždy
+ * poslední, odděleně od odpovědí.
+ */
+export function orderedActivityOptions(
+  activity: LearningActivity,
+  profileId: string,
+  maxAnswers: number,
+): LearningOption[] {
+  const shown = activity.options.slice(0, Math.max(1, maxAnswers));
+  return optionOrder(`${profileId}:${activity.id}`, 0, shown.length).map(
+    (index) => shown[index],
+  );
+}
+
+/**
+ * Druhý pokus po chybě (P2-5 auditu): první špatná volba
+ * nezamyká aktivitu ani nezapisuje výsledek — ukáže se klidná
+ * zpětná vazba a nápověda a lze zkusit znovu bez trestu.
+ * Teprve druhá špatná volba (nebo „Nevím") aktivitu uzavře
+ * a ukáže správnou odpověď. Úroveň nikdy neklesá.
+ */
+export interface ActivityAnswerResolution {
+  /** Výsledek k zápisu; null = aktivita ještě běží (druhý pokus). */
+  outcome: LearningOutcome | null;
+  /** Umožnit další pokus. */
+  allowRetry: boolean;
+  /** Ukázat správnou odpověď. */
+  showCorrect: boolean;
+}
+
+export function resolveActivityAnswer(input: {
+  correct: boolean;
+  hintShown: boolean;
+  /** Už proběhl jeden špatný pokus. */
+  secondAttempt: boolean;
+}): ActivityAnswerResolution {
+  if (input.correct) {
+    return {
+      outcome:
+        input.hintShown || input.secondAttempt
+          ? "correct-with-help"
+          : "correct-independent",
+      allowRetry: false,
+      showCorrect: false,
+    };
+  }
+  if (!input.secondAttempt) {
+    return { outcome: null, allowRetry: true, showCorrect: false };
+  }
+  return { outcome: "incorrect", allowRetry: false, showCorrect: true };
+}
+
 /** Stav dovednosti (návrh kap. 4.3). Rychlost se neznámkuje. */
 export type SkillLevel = 0 | 1 | 2 | 3;
 
@@ -202,9 +274,30 @@ export interface LearningOption {
   feedback: LocalizedText;
 }
 
+/**
+ * Přesný informační prvek aktivity kreslený kódem (Jiří
+ * 14. 12. 2026): kde otázka závisí na počtu/tvaru/čase/scéně,
+ * generovaná ilustrace informaci zkreslovala (např. 6 kruhů
+ * u otázky na 3 tečky). Vizuál se vykresluje deterministicky
+ * přesně podle dat, funguje i při volbě ARASAAC/bez obrázků
+ * a ilustrace se u těchto aktivit nezobrazuje.
+ */
+export type LearningVisual =
+  | { kind: "dots"; count: number }
+  | { kind: "compare"; left: number; right: number }
+  | { kind: "shape"; shape: "circle" | "square" }
+  | { kind: "pattern"; sequence: ("circle" | "square")[] }
+  | { kind: "number-sequence"; numbers: number[] }
+  | { kind: "clock"; hour: number; minute: number }
+  | { kind: "warning-bottle" }
+  | { kind: "candle-curtain" }
+  | { kind: "gas-leave" };
+
 export interface LearningActivity {
   id: string;
   skillId: string;
+  /** Přesný kódem kreslený prvek místo ilustrace (viz výše). */
+  visual?: LearningVisual;
   /** Krátká situace před otázkou (volitelná). */
   situation?: LocalizedText;
   prompt: LocalizedText;
@@ -703,13 +796,50 @@ function pickActivity(
 }
 
 /**
- * Klidné opakování bez tlaku: nejistá dovednost se vrací dřív,
- * jistá později. Bez streaků, odpočtů, ztrát a srovnávání;
+ * Odstup opakování podle úrovně (dny): nejistá/s pomocí 1 den,
+ * samostatně 3 dny, jistě 7 dní. Jednoduchý návrh k otestování,
+ * ne vědecký algoritmus; pauza nikdy netrestá a nic se neresetuje.
+ */
+export function reviewIntervalDays(record: LearningProgressRecord): number {
+  if (record.level >= 3) return 7;
+  if (record.level === 2) return 3;
+  return 1;
+}
+
+/** Dovednost je zralá k opakování po odstupu (viz reviewAfterDays cíle). */
+export function isReviewDue(
+  record: LearningProgressRecord,
+  nowMs: number = Date.now(),
+): boolean {
+  if (!record.lastAt || record.attempts === 0) return false;
+  const last = Date.parse(record.lastAt);
+  if (!Number.isFinite(last)) return false;
+  return nowMs - last >= reviewIntervalDays(record) * 24 * 60 * 60 * 1000;
+}
+
+/** Individuální cíl opakování dovednosti (reviewAfterDays podle úrovně). */
+export function learningGoalFor(
+  moduleId: string,
+  skillId: string,
+  record: LearningProgressRecord,
+): LearningGoal {
+  return { moduleId, skillId, reviewAfterDays: reviewIntervalDays(record) };
+}
+
+/**
+ * Klidné opakování s odstupem, bez tlaku: dovednost zralá
+ * k zopakování po odstupu (1/3/7 dní podle úrovně) má přednost
+ * před novou; čerstvě procvičená se hned znovu nenabízí, takže
+ * se doporučení při opakovaném „Nevím" nezacyklí — mezitím
+ * nabídne novou dovednost. Dovednost, kde opakovaně (3+ pokusů)
+ * nepomohlo ani vysvětlení, ustoupí nové dovednosti a vrátí se
+ * až po ní (s nápovědou v aktivitě). Bez streaků a ztrát;
  * doporučení je nabídka s vysvětlením, ne povinnost.
  */
 export function recommendNextActivity(
   modules: readonly LearningModule[],
   progress: LearningProfileProgress,
+  nowMs: number = Date.now(),
 ): LearningRecommendation | null {
   const candidates: SkillCandidate[] = [];
   let order = 0;
@@ -727,32 +857,44 @@ export function recommendNextActivity(
 
   const byOldest = (a: SkillCandidate, b: SkillCandidate) =>
     (a.record.lastAt ?? "").localeCompare(b.record.lastAt ?? "") || a.order - b.order;
+  const unsure = (c: SkillCandidate) =>
+    c.record.lastOutcome === "unsure" || c.record.lastOutcome === "incorrect";
+  const due = (c: SkillCandidate) => isReviewDue(c.record, nowMs);
+  // Opakované „Nevím" bez jediného úspěchu nesmí donekonečna
+  // blokovat nové dovednosti.
+  const stuck = (c: SkillCandidate) =>
+    unsure(c) && c.record.attempts >= 3 && c.record.correct === 0;
+  const kindOf = (c: SkillCandidate): RecommendationKind =>
+    unsure(c)
+      ? "repeat-unsure"
+      : c.record.level === 1
+        ? "repeat-with-help"
+        : c.record.level === 2
+          ? "strengthen"
+          : "review-confident";
 
-  const groups: { kind: RecommendationKind; items: SkillCandidate[] }[] = [
+  const groups: { kind: RecommendationKind | null; items: SkillCandidate[] }[] = [
+    // 1) Zralé k opakování po odstupu, nejistá nejdřív.
     {
-      kind: "repeat-unsure",
+      kind: null,
       items: candidates
-        .filter(
-          (c) =>
-            c.record.lastOutcome === "unsure" || c.record.lastOutcome === "incorrect",
-        )
-        .sort(byOldest),
+        .filter((c) => c.record.attempts > 0 && due(c) && !stuck(c))
+        .sort((a, b) => Number(unsure(b)) - Number(unsure(a)) || byOldest(a, b)),
     },
-    {
-      kind: "repeat-with-help",
-      items: candidates.filter((c) => c.record.level === 1).sort(byOldest),
-    },
+    // 2) Nová dovednost.
     {
       kind: "new",
-      items: candidates.filter((c) => c.record.level === 0).sort((a, b) => a.order - b.order),
+      items: candidates
+        .filter((c) => c.record.level === 0 && c.record.attempts === 0)
+        .sort((a, b) => a.order - b.order),
     },
+    // 3) Zaseknutá nejistá (až po nové) a ostatní procvičené,
+    //    i když odstup ještě neuplynul — jen když není nic jiného.
     {
-      kind: "strengthen",
-      items: candidates.filter((c) => c.record.level === 2).sort(byOldest),
-    },
-    {
-      kind: "review-confident",
-      items: candidates.filter((c) => c.record.level === 3).sort(byOldest),
+      kind: null,
+      items: candidates
+        .filter((c) => c.record.attempts > 0 && (stuck(c) || !due(c)))
+        .sort(byOldest),
     },
   ];
 
@@ -764,12 +906,13 @@ export function recommendNextActivity(
         candidate.record.attempts,
       );
       if (!activity) continue;
+      const kind = group.kind ?? kindOf(candidate);
       return {
         moduleId: candidate.module.id,
         activityId: activity.id,
         skillId: candidate.skill.id,
-        kind: group.kind,
-        reason: recommendationReason(group.kind, candidate.skill),
+        kind,
+        reason: recommendationReason(kind, candidate.skill),
       };
     }
   }
@@ -783,8 +926,8 @@ function recommendationReason(
   switch (kind) {
     case "repeat-unsure":
       return {
-        cs: `Opakujeme „${skill.title.cs}", protože minule pomohlo vysvětlení. Klidně znovu, bez spěchu.`,
-        sk: `Opakujeme „${skill.title.sk}", pretože minule pomohlo vysvetlenie. Pokojne znova, bez náhlenia.`,
+        cs: `Opakujeme „${skill.title.cs}" po odstupu, protože minule pomohlo vysvětlení. Klidně znovu, bez spěchu.`,
+        sk: `Opakujeme „${skill.title.sk}" po odstupe, pretože minule pomohlo vysvetlenie. Pokojne znova, bez náhlenia.`,
       };
     case "repeat-with-help":
       return {
@@ -944,6 +1087,24 @@ export function validateLearningModules(
         errors.push(
           `${module.id}/${activity.id}: odpovědí má být 2–3, je ${activity.options.length}`,
         );
+      }
+      if (activity.visual) {
+        const v = activity.visual;
+        if (v.kind === "dots" && !(v.count >= 1 && v.count <= 20)) {
+          errors.push(`${module.id}/${activity.id}: vizuál teček mimo rozsah`);
+        }
+        if (v.kind === "compare" && !(v.left >= 1 && v.right >= 1 && v.left !== v.right)) {
+          errors.push(`${module.id}/${activity.id}: vizuál porovnání musí mít různé počty`);
+        }
+        if (v.kind === "clock" && !(v.hour >= 1 && v.hour <= 12 && v.minute >= 0 && v.minute < 60)) {
+          errors.push(`${module.id}/${activity.id}: vizuál hodin mimo rozsah`);
+        }
+        if (v.kind === "pattern" && v.sequence.length < 3) {
+          errors.push(`${module.id}/${activity.id}: vizuál vzoru je krátký`);
+        }
+        if (v.kind === "number-sequence" && v.numbers.length < 2) {
+          errors.push(`${module.id}/${activity.id}: vizuál řady je krátký`);
+        }
       }
       const correct = activity.options.filter((o) => o.correct).length;
       if (correct !== 1) {

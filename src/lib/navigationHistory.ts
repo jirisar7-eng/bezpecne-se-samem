@@ -71,7 +71,6 @@ const SCREEN_NAMES = new Set([
  * (seznam, číselník, hovor, hodnocení) chráněné nejsou.
  */
 const PARENT_PROTECTED = new Set([
-  "settings",
   "custom",
   "customEditor",
   "parents",
@@ -80,8 +79,15 @@ const PARENT_PROTECTED = new Set([
 
 export function isParentProtectedScreen(screen: Screen): boolean {
   if (screen.name === "profiles") return screen.mode === "parent";
-  if (screen.name === "settings")
-    return !["appearance", "sound", "voice", "language", "updates"].includes(screen.section ?? "");
+  if (screen.name === "settings") {
+    // Hub Nastavení (bez sekce) i běžné sekce jsou bez PINu; citlivé
+    // kategorie se zamykají až uvnitř hubu (revize PIN bran 17. 12.
+    // 2026, oprava 1.20.8). Chráněné jsou jen citlivé sekce.
+    if (!screen.section) return false;
+    // Účet rodiče je bez PINu (přihlášení); správa účtu se
+    // zamyká až uvnitř stránky účtu (kontrakt 18. 12. 2026).
+    return !["appearance", "sound", "voice", "language", "updates", "account"].includes(screen.section);
+  }
   return PARENT_PROTECTED.has(screen.name);
 }
 

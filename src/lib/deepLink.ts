@@ -67,11 +67,15 @@ export function deepLinkTokenKind(
 }
 
 /**
- * Vyžaduje přímý odkaz PIN bránu? Jen ?ucet=1 bez tokenu —
- * reset/ověření z e-mailu PIN nevyžadují (ROD-269/273).
+ * Vyžaduje přímý odkaz PIN bránu? Od 1.20.9 ne (kontrakt Účtu
+ * rodiče 18. 12. 2026): přihlášení k Účtu rodiče je bez PINu,
+ * ?ucet=1 otevře rovnou účet a správa účtu se zamyká až uvnitř.
+ * Reset/ověření z e-mailu PIN nevyžadovaly už dřív (ROD-269/273).
  */
-export function requiresPinForDeepLink(deepLink: AccountDeepLink | null): boolean {
-  return deepLink !== null && deepLinkTokenKind(deepLink) === null;
+export function requiresPinForDeepLink(
+  _deepLink: AccountDeepLink | null,
+): boolean {
+  return false;
 }
 
 /**

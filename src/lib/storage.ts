@@ -171,6 +171,25 @@ export function saveSettings(settings: Settings): void {
     ? settings
     : { ...settings, healthNotes: "" };
   localStorage.setItem(SETTINGS_KEY, JSON.stringify(toSave));
+  // Razítko LWW nastavení (Synthesis ID fáze 3): nastavuje se při
+  // každé lokální úpravě, ne až při aplikování ze serveru —
+  // jinak by čerstvá lokální změna prohrála se starším serverovým
+  // dokumentem. Aplikování ze serveru (applyDocuments v lib/sync)
+  // razítko vzápětí přepíše časem dokumentu, takže se cizí úprava
+  // netváří jako lokální. Sync stav tu jen aktualizujeme, když
+  // existuje; jeho tvar vlastní lib/sync (mz_sync_state).
+  try {
+    const rawState = localStorage.getItem("mz_sync_state");
+    if (rawState) {
+      const state = JSON.parse(rawState) as Record<string, unknown>;
+      if (state && typeof state === "object" && !Array.isArray(state)) {
+        state.settingsUpdatedAt = new Date().toISOString();
+        localStorage.setItem("mz_sync_state", JSON.stringify(state));
+      }
+    }
+  } catch {
+    // Poškozený sync stav nesmí shodit uložení nastavení.
+  }
   if (typeof window !== "undefined") {
     window.dispatchEvent(new CustomEvent("mz-sync-dirty", { detail: "settings" }));
   }
