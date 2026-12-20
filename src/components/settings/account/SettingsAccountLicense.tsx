@@ -40,7 +40,7 @@ const STATUS_LABELS: Record<LicenseServerStatus, string> = {
 };
 
 /**
- * Podstránka „Rodič a účet" — Licence (1.19.0). Právě jedno téma:
+ * Podstránka „Účet rodiče (Synthesis ID)" — Licence (1.19.0). Právě jedno téma:
  * aktuální edice a vložení bezplatné licence pro školu/partnera.
  * Bez licence platí COMMUNITY zdarma se všemi základními
  * funkcemi; licence nic neodemyká za peníze a základní funkce
@@ -401,7 +401,7 @@ export default function SettingsAccountLicense({ base, onBack }: Props) {
       )}
 
       <button className="btn ghost" onClick={onBack}>
-        ← Zpět na Rodič a účet
+        ← Zpět na Účet rodiče (Synthesis ID)
       </button>
     </div>
   );

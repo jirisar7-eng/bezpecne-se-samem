@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import SamMascot from "./SamMascot";
 import VolumeSlider from "./VolumeSlider";
 import { SONGS } from "../data/songs";
+import { assetUrl } from "../lib/assetUrl";
 import {
   cachedSongIds,
   downloadSongsForOffline,
@@ -17,6 +18,8 @@ interface Props {
   /** Uložená hlasitost písniček 0–1 (výchozí tiše 0,25). */
   volume: number | undefined;
   onVolumeChange: (value: number) => void;
+  /** Jazyk alt textů obrázků skladeb. */
+  language?: string;
 }
 
 /**
@@ -30,7 +33,7 @@ interface Props {
  * pod nadpisem (dřív na 3,27 / 3,47 obrazovky), popisy písní
  * jsou pod rozbalením „O písničce" jako texty.
  */
-export default function SongsScreen({ onBack, volume, onVolumeChange }: Props) {
+export default function SongsScreen({ onBack, volume, onVolumeChange, language }: Props) {
   const [, setTick] = useState(0);
   const [cached, setCached] = useState<string[]>([]);
   const [downloading, setDownloading] = useState(false);
@@ -109,6 +112,14 @@ export default function SongsScreen({ onBack, volume, onVolumeChange }: Props) {
           return (
             <div key={song.id} className="song-card">
               <div className="song-row">
+                <img
+                  className="song-img"
+                  src={assetUrl(song.image)}
+                  alt={language === "sk" ? song.imageAlt.sk : song.imageAlt.cs}
+                  width="72"
+                  height="54"
+                  loading="lazy"
+                />
                 <button
                   type="button"
                   className="song-play"

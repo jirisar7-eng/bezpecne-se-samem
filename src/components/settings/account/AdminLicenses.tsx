@@ -134,7 +134,7 @@ export default function AdminLicenses({ base }: Props) {
       <h3>Licence pro školy a partnery</h3>
       <p className="sub">
         Vydání bezplatné licence GRANTED_PARTNER pro školu nebo sponzora.
-        Token po vydání pošlete držiteli; vloží ho v nastavení Rodič a účet
+        Token po vydání pošlete držiteli; vloží ho v nastavení Účet rodiče (Synthesis ID)
         na stránce Licence. Všechny edice jsou zdarma.
       </p>
       {msg && (

@@ -1,5 +1,6 @@
 import type { SpotDangerScene } from "../../data/learning185";
-import SpotDangerArt from "./SpotDangerArt";
+import { spotImage } from "../../data/spotDangerChoices";
+import { assetUrl } from "../../lib/assetUrl";
 
 interface Props {
   /** Jen efektivně viditelné scény (rodičovský přepínač, jinak výchozí). */
@@ -24,9 +25,12 @@ export default function SpotDangerList({ scenes, total, onSelect, onBack }: Prop
       <div className="path">
         {scenes.map((s) => (
           <button key={s.id} className="scen" onClick={() => onSelect(s)}>
-            <span className="scen-illustration" aria-hidden="true">
-              <SpotDangerArt environment={s.environment} description={s.illustration} />
-            </span>
+            <img
+              className="scen-illustration photo"
+              src={assetUrl(spotImage(s))}
+              alt=""
+              loading="lazy"
+            />
             <span className="scen-text">
               <span className="scen-title">{s.title}</span>
               <small>{s.environment}</small>

@@ -60,9 +60,10 @@ export function IconRocket({ size = 22 }: Props) {
   return base(
     size,
     <>
-      <path d="M12 15c-1.5-1-2.5-2.5-2.8-4.5L7 8.5 9.5 9c2-.3 3.5-1.3 4.5-2.8L12 15z" />
-      <path d="M9 15l-4 4" />
-      <circle cx="14.5" cy="8.5" r="1.4" />
+      <path d="M12 2.5c2.8 2 4.5 5.2 4.5 9L12 16 7.5 11.5c0-3.8 1.7-7 4.5-9z" />
+      <circle cx="12" cy="8.5" r="1.8" />
+      <path d="M7.5 11.5 4.5 15l3 .5M16.5 11.5 19.5 15l-3 .5" />
+      <path d="M10 17.5c.5 1.8 1.2 3 2 4 .8-1 1.5-2.2 2-4" />
     </>,
   );
 }
@@ -130,8 +131,8 @@ export function IconGear({ size = 22 }: Props) {
   return base(
     size,
     <>
-      <circle cx="12" cy="12" r="3.2" />
-      <path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1" />
+      <circle cx="12" cy="12" r="3" />
+      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
     </>,
   );
 }
@@ -275,8 +276,10 @@ export function IconCalm({ size = 22 }: Props) {
   return base(
     size,
     <>
-      <path d="M12 3.5c1 2.5 3.5 3.5 3.5 6a3.5 3.5 0 0 1-7 0c0-1 .4-1.8 1-2.5.3 1 .8 1.5 1.5 1.8-.3-2 .2-4 1-5.3z" />
-      <path d="M4 19.5h16" />
+      <path d="M12 4.5c1.9 2.3 1.9 5.2 0 7.5-1.9-2.3-1.9-5.2 0-7.5z" />
+      <path d="M4.5 8.5c2.9.2 5.2 1.9 6.2 4.7-2.9-.2-5.2-1.9-6.2-4.7z" />
+      <path d="M19.5 8.5c-2.9.2-5.2 1.9-6.2 4.7 2.9-.2 5.2-1.9 6.2-4.7z" />
+      <path d="M3.5 15.5c2.4 2.8 5.2 4 8.5 4s6.1-1.2 8.5-4" />
     </>,
   );
 }
@@ -330,10 +333,10 @@ export function IconBranch({ size = 22 }: Props) {
   return base(
     size,
     <>
-      <circle cx="6" cy="19" r="2.4" />
-      <circle cx="6" cy="5" r="2.4" />
-      <circle cx="18" cy="7" r="2.4" />
-      <path d="M6 16.6V7.4M6 12c5 0 6.5-1.2 9.6-2.8" />
+      <path d="M12 21V9" />
+      <path d="M12 3.5h6l2.2 2.5L18 8.5h-6z" />
+      <path d="M12 10H6L3.8 12.5 6 15h6z" />
+      <path d="M8 21h8" />
     </>,
   );
 }
@@ -358,15 +361,6 @@ export function IconCheckCircle({ size = 22 }: Props) {
   );
 }
 
-export function IconTrash({ size = 22 }: Props) {
-  return base(
-    size,
-    <>
-      <path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13" />
-      <path d="M10 11v5M14 11v5" />
-    </>,
-  );
-}
 
 export function IconChat({ size = 22 }: Props) {
   return base(
@@ -374,6 +368,55 @@ export function IconChat({ size = 22 }: Props) {
     <>
       <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H12l-4.5 4v-4H6.5A2.5 2.5 0 0 1 4 13.5z" />
       <path d="M8 8h8M8 11.5h5" />
+    </>,
+  );
+}
+
+export function IconGlobe({ size = 22 }: Props) {
+  return base(
+    size,
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M3 12h18M12 3c2.5 2.6 3.8 5.7 3.8 9S14.5 18.4 12 21c-2.5-2.6-3.8-5.7-3.8-9S9.5 5.6 12 3z" />
+    </>,
+  );
+}
+
+export function IconChart({ size = 22 }: Props) {
+  return base(
+    size,
+    <>
+      <path d="M4 20V10M10 20V4M16 20v-8M21 20H3" />
+    </>,
+  );
+}
+
+export function IconMail({ size = 22 }: Props) {
+  return base(
+    size,
+    <>
+      <rect x="3" y="5.5" width="18" height="13" rx="2.5" />
+      <path d="M4 7.5l8 6 8-6" />
+    </>,
+  );
+}
+
+export function IconRefresh({ size = 22 }: Props) {
+  return base(
+    size,
+    <>
+      <path d="M20 12a8 8 0 1 1-2.3-5.7" />
+      <path d="M20.5 3.5v4h-4" />
+    </>,
+  );
+}
+
+export function IconDoc({ size = 22 }: Props) {
+  return base(
+    size,
+    <>
+      <path d="M6 3h8l4 4v14H6z" />
+      <path d="M14 3v4h4M9 12h6M9 16h6" />
     </>,
   );
 }

@@ -8,7 +8,7 @@ interface Props {
 }
 
 /**
- * Podstránka „Rodič a účet" — ChatGPT účet (1.18.6). Právě jedno
+ * Podstránka „Účet rodiče (Synthesis ID)" — ChatGPT účet (1.18.6). Právě jedno
  * téma: připojení ChatGPT účtu pro serverovou cestu AI dispečera.
  *
  * UCET-025: OpenAI zatím nezpřístupnilo Sign in with ChatGPT pro
@@ -96,7 +96,7 @@ export default function SettingsAccountChatgpt({ form, onBack }: Props) {
         </button>
       </p>
       <button className="btn ghost" onClick={onBack}>
-        ← Zpět na Rodič a účet
+        ← Zpět na Účet rodiče (Synthesis ID)
       </button>
     </div>
   );

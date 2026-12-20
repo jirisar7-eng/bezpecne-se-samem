@@ -13,6 +13,7 @@ import {
 } from "../lib/parentPin";
 import { fetchMe, loginParent } from "../lib/serverAi";
 import { clearAllData } from "../lib/localData";
+import { useEscapeLayer } from "../lib/escapeMenu";
 
 /**
  * Rodičovský PIN na sekci „Více" (1.18.0) — jedna obrazovka = jedno
@@ -102,6 +103,9 @@ export default function ParentPinScreen({ mode, apiBase, onSuccess, onBack }: Pr
   const [lockedSeconds, setLockedSeconds] = useState(() => lockoutSecondsLeft());
   const [email, setEmail] = useState("");
   const [confirmWipe, setConfirmWipe] = useState(false);
+  /* Escape menu (P3): Escape nejdřív zruší potvrzení smazání dat
+     (vrstva nad PIN obrazovkou), teprve další Escape zavře PIN. */
+  useEscapeLayer(confirmWipe, () => setConfirmWipe(false));
   const [password, setPassword] = useState("");
 
   /* Odpočet pauzy po 5 špatných pokusech — po vypršení jde zadávat znovu. */
@@ -124,7 +128,7 @@ export default function ParentPinScreen({ mode, apiBase, onSuccess, onBack }: Pr
       return;
     }
     if (first !== second) {
-      setMessage("PINy se neshodují. Zkus to znovu, v klidu.");
+      setMessage("PINy se neshodují. Zkuste to znovu, v klidu.");
       resetInputs();
       return;
     }
@@ -134,7 +138,7 @@ export default function ParentPinScreen({ mode, apiBase, onSuccess, onBack }: Pr
       markSessionUnlocked();
       onSuccess();
     } catch {
-      setMessage("PIN se nepodařilo uložit — zkus to prosím znovu.");
+      setMessage("PIN se nepodařilo uložit — zkuste to prosím znovu.");
     } finally {
       setBusy(false);
     }
@@ -149,7 +153,7 @@ export default function ParentPinScreen({ mode, apiBase, onSuccess, onBack }: Pr
         markSessionUnlocked();
         if (step === "change") {
           setStep("setup");
-          setMessage("Starý PIN je správně. Teď nastav nový.");
+          setMessage("Starý PIN je správně. Teď nastavte nový.");
           resetInputs();
         } else {
           onSuccess();
@@ -159,7 +163,7 @@ export default function ParentPinScreen({ mode, apiBase, onSuccess, onBack }: Pr
       if (res.locked) {
         setLockedSeconds(res.lockedSecondsLeft);
         setMessage(
-          `Tohle není správný PIN. Chvilku počkej — po ${MAX_ATTEMPTS} špatných pokusech je pauza ${LOCKOUT_MS / 1000} sekund, aby tě nikdo neuhodl.`,
+          `Tohle není správný PIN. Chvilku počkejte — po ${MAX_ATTEMPTS} špatných pokusech je pauza ${LOCKOUT_MS / 1000} sekund, aby PIN nikdo neuhodl.`,
         );
       } else {
         setMessage(
@@ -182,7 +186,7 @@ export default function ParentPinScreen({ mode, apiBase, onSuccess, onBack }: Pr
         setFirstPin(pin);
         setPinInput("");
         setSetupStep(2);
-        setMessage("Teď zadej stejný PIN ještě jednou pro potvrzení.");
+        setMessage("Teď zadejte stejný PIN ještě jednou pro potvrzení.");
       } else {
         void saveNewPin(firstPin, pin);
       }
@@ -193,7 +197,7 @@ export default function ParentPinScreen({ mode, apiBase, onSuccess, onBack }: Pr
   /** Reset přes účet: přihlášení ověří identitu na serveru, pak se PIN smaže a nastaví nový. */
   const resetViaAccount = async () => {
     if (!email.trim() || !password) {
-      setMessage("Napiš e-mail a heslo k rodičovskému účtu.");
+      setMessage("Napište e-mail a heslo k Účtu rodiče.");
       return;
     }
     setBusy(true);
@@ -202,12 +206,12 @@ export default function ParentPinScreen({ mode, apiBase, onSuccess, onBack }: Pr
       await loginParent(apiBase, email.trim(), password);
       const me = await fetchMe(apiBase);
       if (!me) {
-        setMessage("Přihlášení se nepodařilo ověřit. Zkus to prosím znovu.");
+        setMessage("Přihlášení se nepodařilo ověřit. Zkuste to prosím znovu.");
         return;
       }
       clearPin();
       setStep("setup");
-      setMessage(`Přihlášeno jako ${me.email}. Teď nastav nový PIN.`);
+      setMessage(`Přihlášeno jako ${me.email}. Teď nastavte nový PIN.`);
       resetInputs();
     } catch (e) {
       setMessage(e instanceof Error ? e.message : "Přihlášení se nezdařilo.");
@@ -218,12 +222,12 @@ export default function ParentPinScreen({ mode, apiBase, onSuccess, onBack }: Pr
 
   const title =
     step === "setup"
-      ? "Nastav rodičovský PIN"
+      ? "Nastavte rodičovský PIN"
       : step === "change"
         ? "Změna PINu"
         : step === "forgot" || step === "forgotLogin"
           ? "Zapomenutý PIN"
-          : "Zadej rodičovský PIN";
+          : "Zadejte rodičovský PIN";
 
   return (
     <div
@@ -245,8 +249,10 @@ export default function ParentPinScreen({ mode, apiBase, onSuccess, onBack }: Pr
           </p>
           <h3>1. Přihlášení k rodičovskému účtu</h3>
           <p>
-            Když máš účet rodiče (e-mail + heslo), přihlas se tady — server
-            ověří, že jsi to ty, a PIN se smaže. Pak si nastavíš nový.
+            Když máte Účet rodiče (e-mail + heslo), přihlaste se tady — server
+            ověří e-mail a heslo a PIN se smaže. Pak si nastavíte nový.
+            Obnova PINu vyžaduje čerstvé přihlášení heslem, nestačí
+            dřívější přihlášení v zařízení.
           </p>
           {step === "forgotLogin" ? (
             <div>
@@ -279,11 +285,11 @@ export default function ParentPinScreen({ mode, apiBase, onSuccess, onBack }: Pr
           )}
           <h3>2. Bez účtu: smazání všech dat v tomto zařízení</h3>
           <p>
-            Když účet nemáš, jde PIN smazat jen spolu se všemi daty
+            Když účet nemáte, jde PIN smazat jen spolu se všemi daty
             aplikace v tomto zařízení. Smažou se profily dětí, pokrok,
             nastavení, krizová karta, PIN, souhlas s cookies, lokální
             statistiky i přihlášení k účtu. Účet a data na serveru se
-            tímhle nemažou — ty se mažou zvlášť v nastavení Rodič a účet.
+            tímhle nemažou — ty se mažou zvlášť v nastavení Účet rodiče (Synthesis ID).
             Smazání je nevratné — data nejdou vrátit a aplikace pak bude
             jako po první instalaci.
           </p>
@@ -325,8 +331,10 @@ export default function ParentPinScreen({ mode, apiBase, onSuccess, onBack }: Pr
       ) : step === "setup" ? (
         <div>
           <p className="sub">
-            PIN má 4 číslice. Chrání nastavení, AI dispečera, adresu,
-            profily a data před dítětem. Trénink ani tahák se nezamykají.
+            PIN má 4 číslice. Chrání citlivé věci pro rodiče —
+            správu účtu, AI dispečera, adresu, profily a data — před
+            dítětem. Přihlášení k účtu, trénink ani tahák se
+            nezamykají.
           </p>
           {message && <p className="hint" role="status">{message}</p>}
           <p
@@ -334,8 +342,8 @@ export default function ParentPinScreen({ mode, apiBase, onSuccess, onBack }: Pr
             aria-live="polite"
           >
             {setupStep === 1
-              ? "Krok 1 ze 2: Zadej nový PIN"
-              : "Krok 2 ze 2: Zadej PIN znovu pro potvrzení"}
+              ? "Krok 1 ze 2: Zadejte nový PIN"
+              : "Krok 2 ze 2: Zadejte PIN znovu pro potvrzení"}
           </p>
           <PinPad
             value={pin}
@@ -345,20 +353,22 @@ export default function ParentPinScreen({ mode, apiBase, onSuccess, onBack }: Pr
             variant={setupStep === 1 ? "first" : "confirm"}
           />
           <p className="small-note">
-            PIN se uloží jen jako hash se solí v tomto zařízení. Zapamatuj si
-            ho — bez rodičovského účtu ho nejde obnovit.
+            PIN se uloží jen jako hash se solí v tomto zařízení
+            a nikdy se neposílá na server. Zapamatujte si ho — bez
+            Účtu rodiče ho nejde obnovit jinak než smazáním dat
+            zařízení.
           </p>
         </div>
       ) : (
         <div>
           <p className="sub">
             {step === "change"
-              ? "Nejdřív zadej současný PIN."
-              : "Tahle část je jen pro rodiče. Trénink ani tahák zamčené nejsou — dítě se k nim dostane bez PINu."}
+              ? "Nejdřív zadejte současný PIN."
+              : "Tahle část je jen pro rodiče. Trénink, tahák ani přihlášení k účtu zamčené nejsou — dítě se k nim dostane bez PINu, správa účtu ne."}
           </p>
           {lockedSeconds > 0 ? (
             <p className="hint">
-              Chvilku počkej — pauza po {MAX_ATTEMPTS} špatných pokusech ještě
+              Chvilku počkejte — pauza po {MAX_ATTEMPTS} špatných pokusech ještě
               běží, zbývá {lockedSeconds} {lockedSeconds === 1 ? "sekunda" : lockedSeconds >= 2 && lockedSeconds <= 4 ? "sekundy" : "sekund"}.
               Pak to půjde zkusit znovu.
             </p>

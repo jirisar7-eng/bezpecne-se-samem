@@ -114,13 +114,12 @@ export default function SettingsPermissions({ onBack }: { onBack: () => void }) 
         nesleduje průběžně ani na pozadí. Souřadnice zůstávají jen
         v tomto zařízení a na server se neposílají. Stav: {stateText(locState)}.
       </p>
-      {locConsent && (
-        <p>
-          <button type="button" className="btn" onClick={findLocation} disabled={busy}>
-            {busy ? "Zjišťuji polohu…" : "Zjistit polohu teď"}
-          </button>
-        </p>
-      )}
+      <p>
+        <button type="button" className="btn" onClick={findLocation} disabled={busy || !locConsent}>
+          {busy ? "Zjišťuji polohu…" : "Zjistit polohu teď"}
+        </button>
+        {!locConsent && <span className="hint-text"> Nejdřív zapněte přepínač výše.</span>}
+      </p>
       {coords && <p aria-live="polite">{coords}</p>}
 
       <h3>Notifikace</h3>
@@ -138,19 +137,19 @@ export default function SettingsPermissions({ onBack }: { onBack: () => void }) 
         Jen připomínky tréninku a oznámení o nové verzi, po vašem
         souhlasu. Žádné reklamy. Stav: {stateText(notifState)}.
       </p>
-      {notifConsent && (
-        <p>
-          <button
-            type="button"
-            className="btn ghost"
-            onClick={() =>
-              showAppNotification("Bezpečně se Samem", "Zkušební notifikace — takhle bude vypadat připomínka.")
-            }
-          >
-            Poslat zkušební notifikaci
-          </button>
-        </p>
-      )}
+      <p>
+        <button
+          type="button"
+          className="btn ghost"
+          disabled={!notifConsent}
+          onClick={() =>
+            showAppNotification("Bezpečně se Samem", "Zkušební notifikace — takhle bude vypadat připomínka.")
+          }
+        >
+          Poslat zkušební notifikaci
+        </button>
+        {!notifConsent && <span className="hint-text"> Nejdřív zapněte přepínač výše.</span>}
+      </p>
 
       <h3>Úložiště a soubory</h3>
       <p className="hint-text">

@@ -110,7 +110,7 @@ export default function ParentsScreen({ scenarios, progress, profileName, onBack
         <IconCard size={18} /> Můj tahák
       </button>
       <button className="btn ghost" onClick={onSettings}>
-        <IconGear size={18} /> Nastavení pro rodiče
+        <IconGear size={18} /> Nastavení
       </button>
       <button className="btn ghost" onClick={onBack}>
         ← Zpět

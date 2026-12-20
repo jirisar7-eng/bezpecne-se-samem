@@ -1,5 +1,5 @@
 import type { SocialStory } from "../../data/learning185";
-import { IconFamily } from "../MenuIcons";
+import { assetUrl } from "../../lib/assetUrl";
 
 interface Props {
   /** Jen efektivně viditelné příběhy (rodičovský přepínač, jinak výchozí). */
@@ -13,6 +13,8 @@ interface Props {
 /**
  * Seznam „Sociální příběhy" (1.18.5) — jedna obrazovka, jedno téma.
  * Ukazuje jen viditelné příběhy; další témata zapne rodič v nastavení.
+ * Každý příběh má vlastní obrázek se Samem (public/images/social-stories);
+ * náhled je dekorativní, název příběhu nese text tlačítka.
  */
 export default function SocialStoriesList({ stories, total, onSelect, onBack }: Props) {
   return (
@@ -24,9 +26,12 @@ export default function SocialStoriesList({ stories, total, onSelect, onBack }: 
       <div className="path">
         {stories.map((s) => (
           <button key={s.id} className="scen" onClick={() => onSelect(s)}>
-            <span className="scen-cat-ico" aria-hidden="true">
-              <IconFamily size={56} />
-            </span>
+            <img
+              className="scen-illustration photo"
+              src={assetUrl(s.image)}
+              alt=""
+              loading="lazy"
+            />
             <span className="scen-text">
               <span className="scen-title">{s.title}</span>
               <small>

@@ -12,7 +12,7 @@ export default function HelpPrivacy() {
         Pokrok, nastavení, profily a krizová karta zůstávají jen v tomto
         prohlížeči na tomto zařízení. Nejsou tu reklamy. Synchronizace
         mezi zařízeními je vypnutá, dokud ji rodič sám nezapne
-        v nastavení Rodič a účet.
+        v nastavení Účet rodiče (Synthesis ID).
       </p>
       <p>Jsou výjimky, o kterých máte vědět:</p>
       <details className="song-lyrics" style={{ borderTop: "1px solid var(--border)" }}>

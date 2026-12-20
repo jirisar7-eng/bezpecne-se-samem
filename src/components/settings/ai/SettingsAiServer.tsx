@@ -9,7 +9,7 @@ interface Props {
 /**
  * Podstránka AI dispečera — Serverová cesta (1.18.6). Právě jedno
  * téma: hovor přes server místo přímo z telefonu. Vyžaduje účet
- * rodiče a souhlas — ty jsou v nastavení „Rodič a účet".
+ * rodiče a souhlas — ty jsou v nastavení „Účet rodiče (Synthesis ID)".
  */
 export default function SettingsAiServer({ form, onBack }: Props) {
   const { ai, apiBase, setApiBase, serverMode, setServerMode, serverProvider, setServerProvider, save } = form;
@@ -22,6 +22,16 @@ export default function SettingsAiServer({ form, onBack }: Props) {
         zákonného zástupce. Bez účtu a souhlasu serverová cesta neběží
         a nic se na server neukládá. Aplikace funguje plně i bez účtu,
         jen lokálně.
+      </p>
+      <p className="hint" role="status">
+        Volný hovor s AI je dočasně vypnutý a server to vynucuje i pro
+        přímé volání API. AI smí jen přeformulovat schválené odpovědi
+        vestavěných českých scénářů; slovenština a vlastní scénáře
+        používají dočasně připravený deterministický text, dokud
+        nebude odborně revidovaný slovenský katalog schválených
+        odpovědí. (Voľný hovor je dočasne vypnutý a server to
+        vynucuje aj pre priame volanie API; slovenčina a vlastné
+        scenáre používajú pripravený text.)
       </p>
       <label htmlFor="set-apibase">Adresa backendu (prázdné = stejný web, na kterém běží aplikace)</label>
       <input
@@ -46,7 +56,7 @@ export default function SettingsAiServer({ form, onBack }: Props) {
         <p className="hint" role="status">
           Serverová cesta AI je nedostupná, dokud neověříte e-mail účtu
           odkazem z e-mailu. Neověřený účet serverovou AI používat nemůže —
-          ověření dokončíte v nastavení Rodič a účet. Trénink i přímá
+          ověření dokončíte v nastavení Účet rodiče (Synthesis ID). Trénink i přímá
           cesta s vlastním klíčem fungují dál.
         </p>
       )}
@@ -81,7 +91,7 @@ export default function SettingsAiServer({ form, onBack }: Props) {
               ? "ChatGPT účet: jen Plus/Pro, jen Responses API. Hostovaná cesta je zatím v limited trial u OpenAI — připojení může vyžadovat schválení OpenAI (viz nápověda)."
               : serverProvider === "groq" || serverProvider === "cloudflare"
                 ? "Serverový klíč nastavuje správce serveru — rodič žádný klíč nevkládá. Groq ani Cloudflare netrénují na datech z hovoru."
-                : "Pozor: tento poskytovatel na serveru může trénovat na datech z hovoru (nebo to není ověřené) — serverová cesta běží jen s vaším souhlasem v nastavení „Rodič a účet\" a její užití je na vašem zvážení. Serverový klíč nastavuje správce serveru — rodič žádný klíč nevkládá."}
+                : "Pozor: tento poskytovatel na serveru může trénovat na datech z hovoru (nebo to není ověřené) — serverová cesta běží jen s vaším souhlasem v nastavení „Účet rodiče (Synthesis ID)\" a její užití je na vašem zvážení. Serverový klíč nastavuje správce serveru — rodič žádný klíč nevkládá."}
           </p>
         </>
       )}

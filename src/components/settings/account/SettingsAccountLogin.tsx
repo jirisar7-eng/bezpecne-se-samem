@@ -10,6 +10,7 @@ import {
   logoutParent,
   peekPendingResetToken,
   peekPendingVerifyToken,
+  checkEmailBeforeRegister,
   registerParent,
   requestPasswordReset,
   resendVerification,
@@ -39,15 +40,22 @@ import {
 import { cachedControlFeatures, fetchControlFeatures } from "../../../lib/control";
 import { IconPerson, IconKey } from "../../MenuIcons";
 import { isAndroidShell } from "../../../lib/androidShell";
+import UsageTypesPicker from "./UsageTypesPicker";
+import { savePendingUsageTypes } from "../../../lib/usageTypes";
+import type { UsageType } from "../../../lib/usageTypes";
+import { isValidEmailFormat, suggestEmailTypo } from "../../../lib/emailCheck";
+import type { EmailMxStatus } from "../../../lib/emailCheck";
 
 interface Props {
   form: AccountForm;
   onBack: () => void;
   initialMode?: "login" | "register";
+  /** Rodičovská část odemčená PINem; bez PINu se e-mail neukazuje. */
+  parentUnlocked?: boolean;
 }
 
 /**
- * Podstránka „Rodič a účet" — Účet rodiče (1.18.6). Právě jedno
+ * Podstránka „Účet rodiče (Synthesis ID)" — Účet rodiče (1.18.6). Právě jedno
  * téma: založení a přihlášení rodičovského účtu (e-mail + heslo,
  * passkey, případně Google když je na serveru nastavený).
  * Adresa backendu se nastavuje v AI dispečer → Serverová cesta.
@@ -61,7 +69,7 @@ interface Props {
  * včetně založení účtu přes Google. Passkey účet nezakládá —
  * přidává se jen k přihlášenému účtu.
  */
-export default function SettingsAccountLogin({ form, onBack, initialMode = "login" }: Props) {
+export default function SettingsAccountLogin({ form, onBack, initialMode = "login", parentUnlocked = false }: Props) {
   const {
     base,
     accountEmail,
@@ -109,6 +117,25 @@ export default function SettingsAccountLogin({ form, onBack, initialMode = "logi
   // Prohlášení zákonného zástupce (souhlas za dítě do 15 let ČR /
   // 16 let SR uděluje rodič; dítě účet nemá).
   const [parentGuardian, setParentGuardian] = useState(false);
+  // Způsob užívání k licenci (víc voleb; doma hned, škola po schválení).
+  const [usageTypes, setUsageTypes] = useState<UsageType[]>(["home"]);
+  // Kontrola e-mailu při registraci (15. 12. 2026): překlep domény
+  // se navrhne k opravě, doména bez MX se poctivě ohlásí. Existenci
+  // schránky prokazuje až ověřovací odkaz.
+  const [emailMx, setEmailMx] = useState<EmailMxStatus>("unknown");
+  const [emailCheckedFor, setEmailCheckedFor] = useState("");
+  const emailSuggestion =
+    mode === "register" && isValidEmailFormat(accountEmail)
+      ? suggestEmailTypo(accountEmail)
+      : null;
+  const runEmailCheck = () => {
+    const email = accountEmail.trim();
+    if (mode !== "register" || !isValidEmailFormat(email) || email === emailCheckedFor) return;
+    setEmailCheckedFor(email);
+    void checkEmailBeforeRegister(base, email).then((result) => {
+      setEmailMx(result.mx);
+    });
+  };
   const [role, setRole] = useState<"user" | "admin">("user");
   // Reset hesla z e-mailového odkazu (1.18.16): token přišel
   // v adrese ?reset=…, App ho uklidila do sessionStorage.
@@ -138,8 +165,8 @@ export default function SettingsAccountLogin({ form, onBack, initialMode = "logi
 
   const submitNewPassword = async () => {
     if (!resetToken || resetBusy) return;
-    if (newPassword.length < 8) {
-      setResetMsg("Nové heslo musí mít aspoň 8 znaků.");
+    if (newPassword.length < 12) {
+      setResetMsg("Nové heslo musí mít aspoň 12 znaků.");
       return;
     }
     if (newPassword !== newPasswordAgain) {
@@ -263,13 +290,20 @@ export default function SettingsAccountLogin({ form, onBack, initialMode = "logi
   }, []);
 
   const knownEmail = getKnownAccountEmail();
+  // E-mail rodiče se bez PINu neukazuje (kontrakt Účtu rodiče
+  // 18. 12. 2026) — ani známý e-mail z tohoto zařízení.
   const statusCard = (
     <div className="check" role="status" style={{ marginBottom: 12 }}>
-      {sessionPresent ? (
+      {sessionPresent && !parentUnlocked ? (
+        <>
+          <b>Přihlášeno.</b> E-mail a správa účtu jsou za PINem
+          rodiče.
+        </>
+      ) : sessionPresent ? (
         <>
           <b>
             Přihlášeno{accountEmail ? ` jako ${accountEmail}` : ""}
-            {role === "admin" ? " (administrátor)" : ""}
+            {role === "admin" ? " (administrátor)" : ""}.
           </b>
           {emailVerified === false && (
             <> E-mail zatím není ověřený — ověřte ho odkazem z e-mailu.</>
@@ -279,16 +313,15 @@ export default function SettingsAccountLogin({ form, onBack, initialMode = "logi
             <> Stav ověření e-mailu se zatím nepodařilo zjistit.</>
           )}
         </>
-      ) : knownEmail ? (
+      ) : knownEmail && parentUnlocked ? (
         <>
-          <b>Nejste přihlášeni.</b> Účet {knownEmail} je v tomto zařízení
+          <b>Nepřihlášeno.</b> Účet {knownEmail} je v tomto zařízení
           známý — přihlaste se níže.
         </>
       ) : (
         <>
-          <b>Nejste přihlášeni.</b> Aplikace funguje plně i bez účtu, jen
-          lokálně. Účet si můžete založit, nebo se přihlásit, pokud už ho
-          máte.
+          <b>Nepřihlášeno.</b> Aplikace funguje plně i bez účtu, jen
+          v tomto zařízení.
         </>
       )}
     </div>
@@ -353,7 +386,7 @@ export default function SettingsAccountLogin({ form, onBack, initialMode = "logi
 
   return (
     <div className="card">
-      <h2><IconPerson size={24} /> Účet rodiče (volitelný)</h2>
+      <h2><IconPerson size={24} /> Účet rodiče (Synthesis ID) — volitelný</h2>
       {statusCard}
       <p className="sub">
         Účet zakládá jen rodič (dospělý), e-mail + heslo. Děti zůstávají
@@ -371,9 +404,9 @@ export default function SettingsAccountLogin({ form, onBack, initialMode = "logi
           <h3>Nastavení nového hesla</h3>
           <p className="sub">
             Přišli jste z odkazu v e-mailu. Zadejte nové heslo k účtu
-            rodiče (aspoň 8 znaků), dvakrát stejně.
+            rodiče (aspoň 12 znaků), dvakrát stejně.
           </p>
-          <label htmlFor="set-account-new-password">Nové heslo (min. 8 znaků)</label>
+          <label htmlFor="set-account-new-password">Nové heslo (min. 12 znaků)</label>
           <input
             type="password"
             id="set-account-new-password"
@@ -396,7 +429,7 @@ export default function SettingsAccountLogin({ form, onBack, initialMode = "logi
               type="button"
               className="btn small"
               style={{ flex: 1, marginTop: 0 }}
-              disabled={resetBusy || newPassword.length < 8 || newPasswordAgain.length < 8}
+              disabled={resetBusy || newPassword.length < 12 || newPasswordAgain.length < 12}
               onClick={() => void submitNewPassword()}
             >
               Nastavit nové heslo
@@ -451,7 +484,7 @@ export default function SettingsAccountLogin({ form, onBack, initialMode = "logi
           {verifyMsg}
         </p>
       )}
-      {emailVerified === false && sessionPresent && (
+      {emailVerified === false && sessionPresent && parentUnlocked && (
         <div className="check" role="status" style={{ marginTop: 12, marginBottom: 12 }}>
           <b>E-mail zatím není ověřený.</b> Účet je vedený jako
           neověřený, dokud nekliknete na ověřovací odkaz v e-mailu.
@@ -511,11 +544,35 @@ export default function SettingsAccountLogin({ form, onBack, initialMode = "logi
             type="email"
             id="set-account-email"
             value={accountEmail}
-            onChange={(e) => setAccountEmail(e.target.value)}
+            onChange={(e) => { setAccountEmail(e.target.value); setEmailMx("unknown"); }}
+            onBlur={runEmailCheck}
             placeholder="rodic@example.cz"
             autoComplete="email"
           />
-          <label htmlFor="set-account-password">Heslo (min. 8 znaků)</label>
+          {mode === "register" && emailSuggestion && (
+            <p className="hint-text" role="status">
+              Nemysleli jste {emailSuggestion}?{" "}
+              <button
+                type="button"
+                className="btn ghost small"
+                style={{ marginTop: 0 }}
+                onClick={() => { setAccountEmail(emailSuggestion); setEmailMx("unknown"); setEmailCheckedFor(""); }}
+              >
+                Opravit na {emailSuggestion}
+              </button>
+            </p>
+          )}
+          {mode === "register" && emailMx === "no_mx" && !emailSuggestion && (
+            <p className="hint-text" role="alert">
+              Doména tohoto e-mailu nepřijímá poštu. Zkontrolujte prosím adresu, ověřovací odkaz by nedorazil.
+            </p>
+          )}
+          {mode === "register" && (
+            <p className="hint-text">
+              Existenci schránky ověří až odkaz, který po registraci pošleme na tento e-mail.
+            </p>
+          )}
+          <label htmlFor="set-account-password">{mode === "register" ? "Heslo (min. 12 znaků)" : "Heslo"}</label>
           <input
             type="password"
             id="set-account-password"
@@ -524,6 +581,9 @@ export default function SettingsAccountLogin({ form, onBack, initialMode = "logi
             placeholder="Heslo"
             autoComplete={mode === "register" ? "new-password" : "current-password"}
           />
+          {mode === "register" && (
+            <UsageTypesPicker value={usageTypes} onChange={setUsageTypes} language={form.settings.language} />
+          )}
           {mode === "register" && termsCheckbox}
           {mode === "register" ? (
             <div className="row">
@@ -535,9 +595,10 @@ export default function SettingsAccountLogin({ form, onBack, initialMode = "logi
                   accountBusy ||
                   !registrationEnabled ||
                   !accountEmail.trim() ||
-                  accountPassword.length < 8 ||
+                  accountPassword.length < 12 ||
                   !termsAccepted ||
-                  !parentGuardian
+                  !parentGuardian ||
+                  usageTypes.length === 0
                 }
                 aria-describedby={!registrationEnabled ? "registration-disabled-note" : undefined}
                 onClick={() =>
@@ -549,6 +610,7 @@ export default function SettingsAccountLogin({ form, onBack, initialMode = "logi
                       termsAccepted,
                       form.settings.language,
                       parentGuardian,
+                      usageTypes,
                     );
                     clearStaleAuthMsgs();
                     setAccountPassword("");
@@ -583,7 +645,7 @@ export default function SettingsAccountLogin({ form, onBack, initialMode = "logi
                   type="button"
                   className="btn small"
                   style={{ flex: 1, marginTop: 0 }}
-                  disabled={accountBusy || !accountEmail.trim() || accountPassword.length < 8}
+                  disabled={accountBusy || !accountEmail.trim() || !accountPassword}
                   onClick={() =>
                     withAccountBusy(async () => {
                       const loggedIn = await loginParent(base, accountEmail.trim(), accountPassword);
@@ -653,14 +715,17 @@ export default function SettingsAccountLogin({ form, onBack, initialMode = "logi
                 style={{ flex: 1, marginTop: 0 }}
                 disabled={
                   accountBusy ||
-                  (mode === "register" && (!termsAccepted || !parentGuardian || !registrationEnabled))
+                  (mode === "register" && (!termsAccepted || !parentGuardian || !registrationEnabled || usageTypes.length === 0))
                 }
                 aria-describedby={
                   mode === "register" && !registrationEnabled
                     ? "registration-disabled-note"
                     : undefined
                 }
-                onClick={() => startGoogleLogin(base, mode === "register" && termsAccepted)}
+                onClick={() => {
+                  if (mode === "register") savePendingUsageTypes(usageTypes);
+                  startGoogleLogin(base, mode === "register" && termsAccepted);
+                }}
               >
                 {mode === "register" ? "Založit účet přes Google" : "Přihlásit přes Google"}
               </button>
@@ -676,7 +741,14 @@ export default function SettingsAccountLogin({ form, onBack, initialMode = "logi
         </>
       )}
 
-      {sessionPresent && (
+      {sessionPresent && !parentUnlocked && (
+        <p className="sub">
+          Správa účtu (passkey, odhlášení, zařízení, heslo i data
+          účtu) je za PINem rodiče — odemkněte ji na stránce Účet
+          rodiče (Synthesis ID).
+        </p>
+      )}
+      {sessionPresent && parentUnlocked && (
         <>
           <div className="row">
             <button
@@ -756,7 +828,7 @@ export default function SettingsAccountLogin({ form, onBack, initialMode = "logi
         </p>
       )}
       <button className="btn ghost" onClick={onBack}>
-        ← Zpět na Rodič a účet
+        ← Zpět na Účet rodiče (Synthesis ID)
       </button>
     </div>
   );

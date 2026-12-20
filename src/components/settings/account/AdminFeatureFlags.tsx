@@ -2,6 +2,10 @@ import { useCallback, useEffect, useState } from "react";
 import {
   fetchAdminFeatureFlags,
   setAdminFeatureFlag,
+  setAdminFeatureOverride,
+  setAdminFeatureOverrideAll,
+  type AdminFeatureOverride,
+  type AdminOverrideState,
   type FeatureFlag,
   type FeatureFlagAuditEntry,
   type FeatureFlagKey,
@@ -43,6 +47,13 @@ function resolverText(resolver: FeatureResolverMeta | null): string {
 export default function AdminFeatureFlags({ base }: Props) {
   const [flags, setFlags] = useState<FeatureFlag[]>([]);
   const [effective, setEffective] = useState<Record<FeatureFlagKey, boolean> | null>(null);
+  // Osobní odemčení jen pro můj admin účet (15. 12. 2026).
+  const [myOverrides, setMyOverrides] = useState<AdminFeatureOverride[]>([]);
+  const [effectiveForMe, setEffectiveForMe] = useState<Record<FeatureFlagKey, boolean> | null>(null);
+  const [adminOverride, setAdminOverride] = useState<AdminOverrideState>({ active: false, keys: [] });
+  const [pendingOverrideConfirm, setPendingOverrideConfirm] = useState<{ flag: FeatureFlag; next: boolean } | null>(null);
+  const [pendingOverrideAll, setPendingOverrideAll] = useState<boolean | null>(null);
+  const [savingOverride, setSavingOverride] = useState<FeatureFlagKey | "all" | null>(null);
   const [resolver, setResolver] = useState<FeatureResolverMeta | null>(null);
   const [audit, setAudit] = useState<FeatureFlagAuditEntry[]>([]);
   const [pendingConfirm, setPendingConfirm] = useState<FeatureFlag | null>(null);
@@ -59,6 +70,9 @@ export default function AdminFeatureFlags({ base }: Props) {
       const data = await fetchAdminFeatureFlags(base);
       setFlags(data.flags);
       setEffective(data.effective);
+      setMyOverrides(data.myOverrides);
+      setEffectiveForMe(data.effectiveForMe);
+      setAdminOverride(data.adminOverride);
       setResolver(data.resolver);
       setAudit(data.audit);
       setLastSyncAt(new Date());
@@ -134,6 +148,75 @@ export default function AdminFeatureFlags({ base }: Props) {
     else void apply(flag, false);
   };
 
+  const overrideFor = (key: FeatureFlagKey): AdminFeatureOverride | null =>
+    myOverrides.find((o) => o.key === key) ?? null;
+
+  // Odemčení/zamčení jen pro můj účet: po změně se znovu načte
+  // potvrzený stav ze serveru, stejně jako u globálních přepínačů.
+  const applyOverride = async (flag: FeatureFlag, next: boolean, confirm: boolean) => {
+    if (saving || savingOverride) return;
+    setSavingOverride(flag.key);
+    setMsgKind("info");
+    setMsg(next
+      ? `Odemykám funkci ${flag.name} jen pro váš účet…`
+      : `Zamykám funkci ${flag.name} jen pro váš účet…`);
+    try {
+      await setAdminFeatureOverride(base, flag.key, next, confirm);
+      setPendingOverrideConfirm(null);
+      const fresh = await load();
+      if (fresh) {
+        setMsgKind("ok");
+        setMsg(next
+          ? `Uloženo a potvrzeno serverem: funkce ${flag.name} je odemčená jen pro váš účet. Pro ostatní dál platí místní přepínače a Synthesis Control.`
+          : `Uloženo a potvrzeno serverem: funkce ${flag.name} je zamčená jen pro váš účet. Pro ostatní dál platí místní přepínače a Synthesis Control.`);
+      }
+    } catch (e) {
+      setPendingOverrideConfirm(null);
+      setMsgKind("error");
+      setMsg(
+        `${e instanceof Error ? e.message : "Změna se nezdařila."} ` +
+          "Osobní nastavení se neuložilo, platí předchozí potvrzený stav.",
+      );
+    } finally {
+      setSavingOverride(null);
+    }
+  };
+
+  const toggleOverride = (flag: FeatureFlag) => {
+    const next = overrideFor(flag.key)?.enabled !== true;
+    if (flag.sensitive) setPendingOverrideConfirm({ flag, next });
+    else void applyOverride(flag, next, false);
+  };
+
+  const applyOverrideAll = async (next: boolean) => {
+    if (saving || savingOverride) return;
+    setSavingOverride("all");
+    setMsgKind("info");
+    setMsg(next
+      ? "Odemykám všechny funkce jen pro váš účet…"
+      : "Zamykám všechny funkce jen pro váš účet…");
+    try {
+      await setAdminFeatureOverrideAll(base, next, true);
+      setPendingOverrideAll(null);
+      const fresh = await load();
+      if (fresh) {
+        setMsgKind("ok");
+        setMsg(next
+          ? "Uloženo a potvrzeno serverem: všechny funkce jsou odemčené jen pro váš účet. Pro ostatní dál platí místní přepínače a Synthesis Control."
+          : "Uloženo a potvrzeno serverem: všechny funkce jsou zamčené jen pro váš účet. Pro ostatní dál platí místní přepínače a Synthesis Control.");
+      }
+    } catch (e) {
+      setPendingOverrideAll(null);
+      setMsgKind("error");
+      setMsg(
+        `${e instanceof Error ? e.message : "Změna se nezdařila."} ` +
+          "Osobní nastavení se neuložilo, platí předchozí potvrzený stav.",
+      );
+    } finally {
+      setSavingOverride(null);
+    }
+  };
+
   return (
     <section aria-label="Přepínače funkcí">
       <h3>Přepínače funkcí</h3>
@@ -150,7 +233,7 @@ export default function AdminFeatureFlags({ base }: Props) {
             : "Potvrzený stav zatím nenačten."}
       </p>
       <p className="sub">{resolverText(resolver)}</p>
-      <button type="button" className="btn ghost" disabled={loading || saving !== null} onClick={() => void load()}>
+      <button type="button" className="btn ghost" disabled={loading || saving !== null || savingOverride !== null} onClick={() => void load()}>
         Obnovit potvrzený stav
       </button>
       {msg && (
@@ -189,7 +272,7 @@ export default function AdminFeatureFlags({ base }: Props) {
             <button
               type="button"
               className={shownEnabled ? "btn ghost" : "btn"}
-              disabled={saving !== null || loading}
+              disabled={saving !== null || savingOverride !== null || loading}
               aria-pressed={shownEnabled}
               onClick={() => toggle(flag)}
             >
@@ -220,11 +303,143 @@ export default function AdminFeatureFlags({ base }: Props) {
         </div>
       )}
 
+      <h3>Odemčení jen pro můj účet</h3>
+      <p className="sub">
+        Osobní nastavení platí jen pro váš přihlášený administrátorský účet. Pro ostatní
+        uživatele dál platí místní přepínače výše a Synthesis Control — odemčení pro váš
+        účet jim nic nezapne a zamčení jim nic nevypne. Pravidla Safety Core zůstávají
+        v platnosti i po odemčení. Funkce, která je v kódu neaktivní, se odemčením
+        nezapne a účinně zůstane vypnutá. S odemčenou synchronizací a rozšířenou
+        synchronizací běží pro váš účet plná automatická synchronizace všeho napříč
+        zařízeními v režimu sloučení; šifrovaný trezor se ale sám bez vaší fráze
+        neodemkne a synchronizuje se jen tehdy, když je na zařízení odemčený.
+      </p>
+      <p className="sub" role="status">
+        {adminOverride.active
+          ? "Osobní odemčení je pro váš účet aktivní."
+          : "Osobní odemčení pro váš účet zatím není aktivní."}
+      </p>
+      <button
+        type="button"
+        className="btn"
+        disabled={saving !== null || savingOverride !== null || loading}
+        onClick={() => setPendingOverrideAll(true)}
+      >
+        {savingOverride === "all" ? "Ukládám osobní nastavení…" : "Odemknout vše pro můj účet"}
+      </button>
+      <button
+        type="button"
+        className="btn ghost"
+        disabled={saving !== null || savingOverride !== null || loading}
+        onClick={() => setPendingOverrideAll(false)}
+      >
+        Zamknout vše pro můj účet
+      </button>
+
+      {pendingOverrideAll !== null && (
+        <div className="card" role="alertdialog" aria-label="Potvrzení osobního nastavení všech funkcí">
+          <p>
+            <b>Opravdu {pendingOverrideAll ? "odemknout" : "zamknout"} všechny funkce jen pro váš účet?</b>
+          </p>
+          <p className="sub">
+            Změna platí jen pro váš přihlášený administrátorský účet, ostatní uživatelé se
+            nemění. Zapíše se do audit logu. Pravidla Safety Core zůstávají v platnosti
+            a funkce, která je v kódu neaktivní, se nezapne.
+          </p>
+          <button type="button" className="btn" disabled={savingOverride !== null} onClick={() => void applyOverrideAll(pendingOverrideAll)}>
+            Ano, potvrdit změnu
+          </button>
+          <button type="button" className="btn ghost" disabled={savingOverride !== null} onClick={() => setPendingOverrideAll(null)}>
+            Ne, zpět
+          </button>
+        </div>
+      )}
+
+      {flags.map((flag) => {
+        const ov = overrideFor(flag.key);
+        const ovText =
+          ov?.enabled === true
+            ? "odemčeno pro můj účet"
+            : ov?.enabled === false
+              ? "zamčeno pro můj účet"
+              : "výchozí (bez osobního nastavení)";
+        const effectiveForMeEnabled = effectiveForMe
+          ? effectiveForMe[flag.key]
+          : effective
+            ? effective[flag.key]
+            : null;
+        const isSavingOv = savingOverride === flag.key;
+        return (
+          <div key={`override-${flag.key}`} className="card">
+            <p>
+              <b>{flag.name}</b> — osobní nastavení: {ovText}
+              {effectiveForMeEnabled !== null && (
+                <> · účinný stav pro mě: <b>{effectiveForMeEnabled ? "zapnuto" : "vypnuto"}</b></>
+              )}
+              {flag.sensitive && <> · citlivá funkce</>}
+              {isSavingOv && <> · <b>neuložená změna — ukládám…</b></>}
+            </p>
+            {flag.key === "safetyExit" && (
+              <p className="sub">
+                Tato funkce je v kódu neaktivní: i po odemčení pro váš účet zůstane účinně vypnutá.
+              </p>
+            )}
+            {ov?.updatedAt && (
+              <p className="sub">
+                Poslední osobní změna: {ov.updatedAt}{ov.updatedBy ? ` (${ov.updatedBy})` : ""}
+              </p>
+            )}
+            <button
+              type="button"
+              className={ov?.enabled === true ? "btn ghost" : "btn"}
+              disabled={saving !== null || savingOverride !== null || loading}
+              aria-pressed={ov?.enabled === true}
+              onClick={() => toggleOverride(flag)}
+            >
+              {isSavingOv
+                ? `Ukládám: ${flag.name}…`
+                : ov?.enabled === true
+                  ? `Zamknout pro můj účet: ${flag.name}`
+                  : `Odemknout pro můj účet: ${flag.name}`}
+            </button>
+          </div>
+        );
+      })}
+
+      {pendingOverrideConfirm && (
+        <div className="card" role="alertdialog" aria-label="Potvrzení osobního nastavení citlivé funkce">
+          <p>
+            <b>
+              Opravdu {pendingOverrideConfirm.next ? "odemknout" : "zamknout"} citlivou funkci{" "}
+              {pendingOverrideConfirm.flag.name} jen pro váš účet?
+            </b>
+          </p>
+          <p className="sub">
+            {pendingOverrideConfirm.flag.description} Změna platí jen pro váš přihlášený
+            administrátorský účet, ostatní uživatelé se nemění. Zapíše se do audit logu
+            a pravidla Safety Core zůstávají v platnosti.
+          </p>
+          <button
+            type="button"
+            className="btn"
+            disabled={savingOverride !== null}
+            onClick={() => void applyOverride(pendingOverrideConfirm.flag, pendingOverrideConfirm.next, true)}
+          >
+            Ano, potvrdit změnu
+          </button>
+          <button type="button" className="btn ghost" disabled={savingOverride !== null} onClick={() => setPendingOverrideConfirm(null)}>
+            Ne, zpět
+          </button>
+        </div>
+      )}
+
       <h3>Audit log přepínačů</h3>
       {audit.length === 0 && <p className="sub">Zatím žádná změna přepínače.</p>}
       {audit.map((entry) => (
         <p key={entry.id} className="sub">
-          {entry.createdAt} · {entry.actor} · {entry.target} · {auditDetailText(entry.detail)}
+          {entry.createdAt} · {entry.actor} ·{" "}
+          {entry.action.startsWith("feature.override") ? "osobní nastavení pro můj účet · " : ""}
+          {entry.target} · {auditDetailText(entry.detail)}
         </p>
       ))}
     </section>

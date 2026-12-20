@@ -7,7 +7,7 @@
  * na dvou místech a nemohly se rozejít.
  *
  * Evidence přijetí podmínek dál odkazuje na verzi znění
- * podminky-2026-12-14 (TERMS_VERSION v lib/serverAi.ts), jejíž
+ * podminky-2026-12-15 (TERMS_VERSION v lib/serverAi.ts), jejíž
  * plný text je na webu v podminky.html.
  * Právní texty čekají na odbornou revizi, nejsou schválené.
  */
@@ -31,7 +31,7 @@ interface DocLink {
 }
 
 const DOCS: DocLink[] = [
-  { file: "podminky.html", cs: "Podmínky užití", csSub: "Celé znění podmínek (podminky-2026-12-14)", sk: "Podmienky používania", skSub: "Celé znenie podmienok (podminky-2026-12-14)" },
+  { file: "podminky.html", cs: "Podmínky užití", csSub: "Celé znění podmínek (podminky-2026-12-15)", sk: "Podmienky používania", skSub: "Celé znenie podmienok (podminky-2026-12-15)" },
   { file: "ochrana-osobnich-udaju.html", cs: "Ochrana osobních údajů (GDPR)", csSub: "Jaké údaje se zpracovávají a vaše práva", sk: "Ochrana osobných údajov (GDPR)", skSub: "Aké údaje sa spracúvajú a vaše práva" },
   { file: "cookies.html", cs: "Cookies", csSub: "Soubory cookie a anonymní statistiky", sk: "Cookies", skSub: "Súbory cookie a anonymné štatistiky" },
   { file: "ai-informace.html", cs: "Informace o AI", csSub: "AI dispečer, modely a co se posílá poskytovatelům", sk: "Informácie o AI", skSub: "AI dispečer, modely a čo sa posiela poskytovateľom" },
@@ -55,7 +55,7 @@ export default function TermsScreen({ onBack, language }: Props) {
           ? "Plné znenie dokumentov je na webe, aby existovala len jedna platná verzia. Tu sú odkazy; otvoria sa v prehliadači."
           : "Plné znění dokumentů je na webu, aby existovala jen jedna platná verze. Tady jsou odkazy; otevřou se v prohlížeči."}{" "}
         {sk ? "Verzia aplikácie" : "Verze aplikace"} verze {APP_VERSION_LABEL},
-        {sk ? " znenie podmienok" : " znění podmínek"} podminky-2026-12-14.
+        {sk ? " znenie podmienok" : " znění podmínek"} podminky-2026-12-15.
       </p>
       <p className="hint-text">
         <strong>{sk ? "Podstatné:" : "Podstatné:"}</strong>{" "}
@@ -64,18 +64,24 @@ export default function TermsScreen({ onBack, language }: Props) {
           : "aplikace je jen trénink, nikdy nevolá skutečnou pomoc — skutečná pomoc se volá na 112. Dokumenty zatím neprošly právní revizí a nejsou právně schválené."}
       </p>
       {DOCS.map((doc) => (
-        <button
+        <a
           key={doc.file}
-          type="button"
           className="menu-row"
-          onClick={() => openExternalHttps(`${WEB}${prefix}/${doc.file}`)}
+          href={`${WEB}${prefix}/${doc.file}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={(e) => {
+            // V APK otevře systémový prohlížeč; href zůstává
+            // viditelný a kopírovatelný (QA FAIL 9).
+            if (openExternalHttps(`${WEB}${prefix}/${doc.file}`)) e.preventDefault();
+          }}
         >
           <span className="menu-text">
             {sk ? doc.sk : doc.cs}
             <small className="menu-sub">{sk ? doc.skSub : doc.csSub}</small>
           </span>
           <span className="chev" aria-hidden="true">›</span>
-        </button>
+        </a>
       ))}
       <div
         style={{

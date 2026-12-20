@@ -22,11 +22,11 @@ export default function HelpApp({ onChangelog, onDownloadApk, onSupport, onTerms
 
       <h3>Aplikace pro Android (APK)</h3>
       <p>
-        Android aplikace (APK) 1.20.3 je připravená jako beta/testovací verze — stejná aplikace jako web a PWA. Stará APK 1.18.7 je kvůli známým vážným vadám stažená a nepoužívejte ji.
+        Android aplikace (APK) 1.20.8 je připravená jako beta/testovací verze — stejná aplikace jako web a PWA. Stará APK 1.18.7 je kvůli známým vážným vadám stažená a nepoužívejte ji.
       </p>
       <p>
         <button type="button" className="footer-link" onClick={onDownloadApk}>
-          O Android aplikaci (APK) 1.20.3 beta
+          O Android aplikaci (APK) 1.20.8 beta
         </button>
       </p>
 
@@ -55,7 +55,7 @@ export default function HelpApp({ onChangelog, onDownloadApk, onSupport, onTerms
       <p>
         Bezpečně se Samem je práce studia Synthesis, součást projektu Táta má právo. Web a PWA mají stejný obsah a funkce — liší se jen
         rozložení podle zařízení: telefon, tablet nebo počítač, na výšku
-        nebo na šířku. Android aplikace (APK) 1.20.3 beta je stejná
+        nebo na šířku. Android aplikace (APK) 1.20.8 beta je stejná
         aplikace zabalená pro Android, viz výše.
       </p>
       <p>

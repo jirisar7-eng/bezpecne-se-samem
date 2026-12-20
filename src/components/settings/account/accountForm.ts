@@ -2,7 +2,7 @@ import type { Dispatch, SetStateAction } from "react";
 import type { Settings } from "../../../types";
 
 /**
- * Sdílený stav stránky „Rodič a účet" (1.18.6): drží ho hub
+ * Sdílený stav stránky „Účet rodiče (Synthesis ID)" (1.18.6): drží ho hub
  * SettingsAccount, podstránky (Účet rodiče / Souhlas / ChatGPT
  * účet) ho jen čtou a mění. Souhlas a stav ChatGPT se ukládají
  * hned přes serverové volání; adresu backendu nastavuje stránka

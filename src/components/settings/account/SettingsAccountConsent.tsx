@@ -12,7 +12,7 @@ interface Props {
 }
 
 /**
- * Podstránka „Rodič a účet" — Souhlas se serverovým ukládáním
+ * Podstránka „Účet rodiče (Synthesis ID)" — Souhlas se serverovým ukládáním
  * (1.18.6). Právě jedno téma: souhlas zákonného zástupce a výmaz
  * dat ze serveru.
  */
@@ -69,8 +69,9 @@ export default function SettingsAccountConsent({ form, onBack, serverAiEnabled =
         odvolat; hovory se na serveru neukládají jako historie.
       </p>
       <p className="hint-text">
-        Export celého účtu a smazání účtu s opětovným ověřením identity
-        najdete na stránce Šifrovaný trezor a vaše data.
+        Export celého účtu a smazání celého účtu s opětovným
+        ověřením identity najdete v Data účtu na stránce Účet
+        rodiče (Synthesis ID).
       </p>
       {accountMsg && (
         <p className="hint" style={{ marginTop: 12 }}>
@@ -78,7 +79,7 @@ export default function SettingsAccountConsent({ form, onBack, serverAiEnabled =
         </p>
       )}
       <button className="btn ghost" onClick={onBack}>
-        ← Zpět na Rodič a účet
+        ← Zpět na Účet rodiče (Synthesis ID)
       </button>
     </div>
   );

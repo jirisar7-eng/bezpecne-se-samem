@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { assetUrl } from "../lib/assetUrl";
 import type { Scenario } from "../types";
 import CategoryIcon, { categoryKey } from "./CategoryIcon";
+import { useEscapeLayer } from "../lib/escapeMenu";
 
 interface Props {
   customScenarios: Scenario[];
@@ -19,6 +19,8 @@ interface Props {
 export default function CustomList({ customScenarios, onPlay, onCreate, onEdit, onDelete, onBack }: Props) {
   /* Smazání vlastní situace jen s potvrzením (1.18.9, P3). */
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  /* Escape menu (P3): Escape potvrzení smazání jen zruší. */
+  useEscapeLayer(confirmDeleteId !== null, () => setConfirmDeleteId(null));
   return (
     <div className="card">
       <h2>Vlastní situace</h2>
@@ -40,7 +42,7 @@ export default function CustomList({ customScenarios, onPlay, onCreate, onEdit, 
         <div key={s.id} className="card" style={{ background: "var(--surface-soft)", marginBottom: 10 }}>
           <button className={`scen cat-${categoryKey(s.category)}`} style={{ marginBottom: 4 }} onClick={() => onPlay(s)} aria-label={`Hrát situaci: ${s.title}`}>
             {s.illustration ? (
-              <img className={`scen-illustration${s.illustration.endsWith(".webp") ? " photo" : ""}`} src={assetUrl(s.illustration)} alt="" loading="lazy" />
+              <img className={`scen-illustration${s.illustration.endsWith(".webp") ? " photo" : ""}`} src={`/${s.illustration}`} alt="" loading="lazy" />
             ) : (
               <span className="scen-cat-ico" aria-hidden="true">
                 <CategoryIcon category={s.category} size={40} />

@@ -23,16 +23,32 @@ interface Props {
       export dat a odvolání souhlasu zůstávají dostupné.
       Server synchronizaci odmítne tak jako tak (export ne). */
   syncEnabled?: boolean;
+  /** Účinný přepínač extendedSync pro ruční spuštění. */
+  extendedSyncEnabled?: boolean;
+  /**
+   * Osobní odemčení admin účtu obsahuje sync + extendedSync
+   * (15. 12. 2026): plná automatická synchronizace běží sama
+   * v režimu sloučení, volba sloučit/server/zařízení se nenutí.
+   * Ruční vypnutí (odvolání souhlasu) zůstává možné a auto-
+   * zapnutí ho na tomto zařízení respektuje.
+   */
+  adminOverrideSync?: boolean;
 }
 
 /**
- * Podstránka „Rodič a účet" — Synchronizace mezi zařízeními
+ * Podstránka „Účet rodiče (Synthesis ID)" — Synchronizace mezi zařízeními
  * (1.18.22). Právě jedno téma: vlastní souhlas sync_storage,
  * první zapnutí s volbou sloučit / server / zařízení, stav
  * synchronizace a export dat. Lokální data jsou primární,
  * aplikace funguje i bez synchronizace a offline.
  */
-export default function SettingsAccountSync({ form, onBack, syncEnabled = true }: Props) {
+export default function SettingsAccountSync({
+  form,
+  onBack,
+  syncEnabled = true,
+  extendedSyncEnabled = false,
+  adminOverrideSync = false,
+}: Props) {
   const { base, accountBusy, accountMsg, withAccountBusy } = form;
   const [state, setState] = useState<SyncState>(() => loadSyncState());
   const [choice, setChoice] = useState<InitialSyncMode | null>(null);
@@ -49,8 +65,10 @@ export default function SettingsAccountSync({ form, onBack, syncEnabled = true }
       const next = loadSyncState();
       next.enabled = true;
       next.accountEmail = form.accountEmail || next.accountEmail;
+      // Ruční zapnutí ruší příznak ručního vypnutí pro účet.
+      next.manuallyDisabledFor = null;
       saveSyncState(next);
-      const done = await syncNow(base, mode);
+      const done = await syncNow(base, mode, { extendedSync: extendedSyncEnabled });
       setState(done);
       setChoice(null);
       if (done.lastError) {
@@ -64,12 +82,15 @@ export default function SettingsAccountSync({ form, onBack, syncEnabled = true }
       migrateLocalIds();
       await setConsent(base, "sync_storage", true, SYNC_CONSENT_VERSION, form.settings.language);
       const manifest = await fetchSyncManifest(base);
-      if (manifest.length === 0) {
+      if (manifest.length === 0 || adminOverrideSync) {
+        // Plná automatická synchronizace admin účtu se nenutí
+        // do volby sloučit/server/zařízení: vždy sloučení.
         const next = loadSyncState();
         next.enabled = true;
         next.accountEmail = form.accountEmail || next.accountEmail;
+        next.manuallyDisabledFor = null;
         saveSyncState(next);
-        const done = await syncNow(base, "merge");
+        const done = await syncNow(base, "merge", { extendedSync: extendedSyncEnabled });
         setState(done);
         return done.lastError
           ? `Synchronizace je zapnutá, ale teď se nepodařila: ${done.lastError}`
@@ -84,6 +105,9 @@ export default function SettingsAccountSync({ form, onBack, syncEnabled = true }
       await setConsent(base, "sync_storage", false, SYNC_CONSENT_VERSION, form.settings.language);
       const next = loadSyncState();
       next.enabled = false;
+      // Ruční vypnutí pro tento účet: automatické zapnutí
+      // admin účtu ho na tomto zařízení nesmí hned přebít.
+      next.manuallyDisabledFor = form.accountEmail || next.accountEmail;
       next.versions = {};
       next.dirty = [];
       next.lastSyncAt = null;
@@ -120,8 +144,24 @@ export default function SettingsAccountSync({ form, onBack, syncEnabled = true }
       </p>
       {!loggedIn && (
         <p className="hint-text">
-          Nejdřív se přihlaste na stránce Účet rodiče — synchronizace je
+          Nejdřív se přihlaste na stránce Účet rodiče (Synthesis ID) — synchronizace je
           jen pro přihlášeného rodiče s ověřeným e-mailem.
+        </p>
+      )}
+      {adminOverrideSync && state.enabled && (
+        <p className="hint-text" role="status">
+          Plná automatická synchronizace je pro váš účet zapnutá. Profily včetně
+          krizové karty, pokrok, nastavení, omalovánky a stav průvodců se sladí
+          automaticky v režimu sloučení na každém zařízení, kde jste přihlášeni.
+          Šifrovaný trezor se synchronizuje jen tehdy, když je na zařízení
+          odemčený vaší frází — sám se bez fráze neodemkne.
+        </p>
+      )}
+      {adminOverrideSync && !state.enabled && state.manuallyDisabledFor && (
+        <p className="hint-text" role="status">
+          Plná automatická synchronizace je pro váš účet dostupná, ale na tomto
+          zařízení jste ji ručně vypnuli. Sama se znovu nezapne; zapnutím níže
+          ji znovu povolíte.
         </p>
       )}
       {!syncEnabled && (
@@ -197,7 +237,7 @@ export default function SettingsAccountSync({ form, onBack, syncEnabled = true }
             aria-describedby={!syncEnabled ? "sync-disabled-note" : undefined}
             onClick={() =>
               void withAccountBusy(async () => {
-                const done = await syncNow(base);
+                const done = await syncNow(base, "merge", { extendedSync: extendedSyncEnabled });
                 setState(done);
                 return done.lastError
                   ? `Synchronizace se teď nepodařila: ${done.lastError}`
@@ -228,7 +268,7 @@ export default function SettingsAccountSync({ form, onBack, syncEnabled = true }
         </p>
       )}
       <button className="btn ghost" onClick={onBack}>
-        ← Zpět na Rodič a účet
+        ← Zpět na Účet rodiče (Synthesis ID)
       </button>
     </div>
   );

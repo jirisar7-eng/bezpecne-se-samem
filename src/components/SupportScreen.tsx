@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { assetUrl } from "../lib/assetUrl";
 import { IconHealth } from "./MenuIcons";
 
 /**
@@ -79,7 +78,7 @@ export default function SupportScreen({ onBack }: Props) {
       <h3>Podpora bankovním převodem</h3>
       <p>
         <img
-          src={assetUrl("qr-platba.svg")}
+          src={"/qr-platba.svg"}
           alt="QR kód pro platbu bankovním převodem"
           width="220"
           height="220"

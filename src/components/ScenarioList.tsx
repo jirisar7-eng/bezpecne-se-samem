@@ -1,4 +1,3 @@
-import { assetUrl } from "../lib/assetUrl";
 import { useRef, useState } from "react";
 import { homeGreeting } from "../lib/addressing";
 import { HIDDEN_SCENARIO_COUNT, TOP_SCENARIO_IDS } from "../data/scenarios";
@@ -57,7 +56,7 @@ export default function ScenarioList({ scenarios, progress, profile, onSelect, o
     return (
       <button key={s.id} className={`scen cat-${cat}`} onClick={() => onSelect(s)}>
         {s.illustration ? (
-          <img className={`scen-illustration${s.illustration.endsWith(".webp") ? " photo" : ""}`} src={assetUrl(s.illustration)} alt="" loading="lazy" />
+          <img className={`scen-illustration${s.illustration.endsWith(".webp") ? " photo" : ""}`} src={`/${s.illustration}`} alt="" loading="lazy" />
         ) : (
           <span className="scen-cat-ico" aria-hidden="true">
             <ScenarioIcon id={s.id} size={56} />
@@ -82,7 +81,7 @@ export default function ScenarioList({ scenarios, progress, profile, onSelect, o
   return (
     <>
       <header className="home-head" style={{ margin: "4px 0 8px" }}>
-        {!adult && <img className="mascot" src={assetUrl("images/sam-cely.webp")} alt="Sam, pejsek záchranář" width="120" height="72" style={{ width: 96, height: 58 }} />}
+        {!adult && <img className="mascot" src={"/images/sam-cely.webp"} alt="Sam, pejsek záchranář" width="120" height="72" style={{ width: 96, height: 58 }} />}
         <h1 style={{ fontSize: 22, margin: 0 }}>{homeGreeting(profile.audience)}</h1>
       </header>
       <div className="notice" style={{ fontSize: 17, marginBottom: 10 }}>

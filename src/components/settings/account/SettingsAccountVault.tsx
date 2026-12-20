@@ -1,10 +1,5 @@
 import { useState } from "react";
-import {
-  deleteMyServerData,
-  exportMyAccountData,
-  getSessionToken,
-  setConsent,
-} from "../../../lib/serverAi";
+import { getSessionToken, setConsent } from "../../../lib/serverAi";
 import {
   acceptPairingOffer,
   createPairingOffer,
@@ -34,25 +29,26 @@ import {
 } from "../../../lib/vaultSync";
 import type { AccountForm } from "./accountForm";
 import { FEATURE_DISABLED_MESSAGE, featureDisabledClassName } from "../../../lib/featureFlags";
-import { saveBlobDownload } from "../../../lib/androidShell";
 
 interface Props {
   form: AccountForm;
   onBack: () => void;
   /** Přepínač vault (1.20.0): výchozí vypnutý, fail closed.
-      Odvolání souhlasu, export a smazání účtu zůstávají dostupné
-      i při vypnuté funkci (práva uživatele). */
+      Odvolání souhlasu zůstává dostupné i při vypnuté funkci
+      (práva uživatele). Export a smazání celého účtu jsou od
+      1.20.9 v Data účtu, ne v trezoru. */
   vaultEnabled?: boolean;
 }
 
 /**
- * Podstránka „Rodič a účet" — Šifrovaný trezor a GDPR práva
+ * Podstránka „Účet rodiče (Synthesis ID)" — Šifrovaný trezor
  * (1.20.0). Trezor přenáší API klíče, záznamy hovorů a koncepty
  * mezi zařízeními jen jako ciphertext; server obsah nikdy
  * nevidí. Samostatná fráze trezoru, recovery kód, párování
  * zařízení a volitelné zapamatování na zařízení (výchozí
- * vypnuté). Export celého účtu a smazání účtu s opětovným
- * ověřením identity.
+ * vypnuté). Export celého účtu a smazání celého účtu jsou od
+ * 1.20.9 v Data účtu (kontrakt Účtu rodiče 18. 12. 2026);
+ * trezor si nechává svůj souhlas a šifrování.
  */
 export default function SettingsAccountVault({ form, onBack, vaultEnabled = false }: Props) {
   const { base, accountBusy, accountMsg, withAccountBusy } = form;
@@ -65,8 +61,6 @@ export default function SettingsAccountVault({ form, onBack, vaultEnabled = fals
   const [offerState, setOfferState] = useState<PairingOfferState | null>(null);
   const [acceptState, setAcceptState] = useState<PairingAcceptState | null>(null);
   const [pairingCode, setPairingCode] = useState("");
-  const [password, setPassword] = useState("");
-  const [confirmEmail, setConfirmEmail] = useState("");
   const loggedIn = !!getSessionToken();
   const state = loadVaultSyncState();
 
@@ -126,7 +120,13 @@ export default function SettingsAccountVault({ form, onBack, vaultEnabled = fals
       if (!vault) throw new Error("Zapamatovaný trezor se nepodařilo odemknout.");
       setUnlocked(vault);
       setRemember(true);
-      return "Trezor odemčený ze zapamatování na zařízení.";
+      // Po odemčení na zařízení se trezor sám sladí (15. 12.
+      // 2026); bez odemčení frází/zapamatování zůstává zamčený
+      // a automatická synchronizace ho neodemyká.
+      const done = await vaultSyncNow(base, vault, { enabled: true });
+      return done.lastError
+        ? `Trezor odemčený ze zapamatování na zařízení, synchronizace čeká: ${done.lastError}`
+        : "Trezor odemčený ze zapamatování na zařízení a sladěný.";
     });
 
   // Párování: odemčené zařízení vytvoří nabídku (text pro QR),
@@ -173,28 +173,9 @@ export default function SettingsAccountVault({ form, onBack, vaultEnabled = fals
       return done.lastError ? `Spárováno, synchronizace čeká: ${done.lastError}` : "Zařízení spárované a trezor sladěný.";
     });
 
-  const exportAccount = () =>
-    withAccountBusy(async () => {
-      const data = await exportMyAccountData(base, password);
-      const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
-      const saved = await saveBlobDownload(blob, "bezpecne-se-samem-export-uctu.json");
-      if (!saved) throw new Error("Export se nepodařilo uložit.");
-      return "Export celého účtu stažený jako JSON. Trezor je v něm jen šifrovaně.";
-    });
-
-  const deleteAccount = () =>
-    withAccountBusy(async () => {
-      if (!window.confirm("Opravdu smazat celý účet a všechna jeho data ze serveru? Data v zařízeních zůstanou, anonymní souhrny také.")) {
-        return "Smazání zrušeno.";
-      }
-      await deleteMyServerData(base, password, confirmEmail);
-      setUnlocked(null);
-      return "Účet a všechna data smazána ze serveru. Zůstaly jen anonymní souhrny.";
-    });
-
   return (
     <div className="card">
-      <h2>Šifrovaný trezor a vaše data</h2>
+      <h2>Šifrovaný trezor</h2>
       <p className="sub">
         Trezor přenáší API klíče, záznamy hovorů a rozepsané koncepty mezi
         zařízeními jen šifrovaně — server ani poskytovatel obsah nevidí.
@@ -205,10 +186,10 @@ export default function SettingsAccountVault({ form, onBack, vaultEnabled = fals
       {!vaultEnabled && (
         <p className="feature-disabled-banner" role="status" id="vault-disabled-note">
           <span className="feature-disabled-note">{FEATURE_DISABLED_MESSAGE}</span>{" "}
-          {"Trezor zatím nejde zapnout. Odvolání souhlasu, export a smazání účtu zůstávají dostupné."}
+          {"Trezor zatím nejde zapnout. Odvolání souhlasu zůstává dostupné a export i smazání celého účtu najdete v Data účtu."}
         </p>
       )}
-      {!loggedIn && <p className="hint-text">Nejdřív se přihlaste na stránce Účet rodiče.</p>}
+      {!loggedIn && <p className="hint-text">Nejdřív se přihlaste na stránce Účet rodiče (Synthesis ID).</p>}
       <p className="hint-text" role="status">
         {unlocked
           ? "Trezor je na tomto zařízení odemčený."
@@ -292,34 +273,20 @@ export default function SettingsAccountVault({ form, onBack, vaultEnabled = fals
         </button>
       </div>
 
-      <h3>Export a smazání (GDPR)</h3>
+      <h3>Souhlas s trezorem</h3>
       <p className="sub">
-        Export obsahuje účet, souhlasy, synchronizovaná data, šifrovaný trezor
-        a licence — nikdy hesla ani tokeny. Po smazání účtu zůstanou jen
-        anonymní souhrny bez jmen, adres, záznamů a klíčů; malé počty pod
-        prahem 5 se nezveřejňují.
+        Odvoláním souhlasu se trezor ze serveru vymaže; klíče
+        a záznamy v tomto zařízení zůstanou. Export celého účtu
+        a smazání celého účtu najdete v Data účtu na stránce
+        Účet rodiče (Synthesis ID).
       </p>
-      <label className="field">
-        <span>Heslo účtu (opětovné ověření)</span>
-        <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
-      </label>
-      <label className="field">
-        <span>Pro smazání opište e-mail účtu</span>
-        <input value={confirmEmail} onChange={(e) => setConfirmEmail(e.target.value)} autoComplete="email" />
-      </label>
       <div className="row">
-        <button type="button" className="btn ghost small" disabled={!loggedIn || accountBusy} onClick={() => void exportAccount()}>
-          Stáhnout export celého účtu (JSON)
-        </button>
         <button type="button" className="btn ghost small" disabled={!loggedIn || accountBusy} onClick={() => void revoke()}>
           Odvolat souhlas a smazat trezor ze serveru
         </button>
-        <button type="button" className="btn ghost small" disabled={!loggedIn || accountBusy} onClick={() => void deleteAccount()}>
-          Smazat celý účet
-        </button>
       </div>
       {accountMsg && <p className="hint" style={{ marginTop: 12 }}>{accountMsg}</p>}
-      <button className="btn ghost" onClick={onBack}>← Zpět na Rodič a účet</button>
+      <button className="btn ghost" onClick={onBack}>← Zpět na Účet rodiče (Synthesis ID)</button>
     </div>
   );
 }

@@ -110,9 +110,12 @@ export default function HelpStart({ onShowIntro, onShowGuide }: Props) {
           <b>Profily</b> — profily dětí a přehled pokroku pro rodiče
         </li>
         <li>
-          <b>Více</b> — sekce pro rodiče za PINem: karta stavu účtu,
-          vyhledávání v nastavení a skupiny Dítě a trénink, Nastavení,
-          Pomoc a informace a Komunita
+          <b>Více</b> — rozcestník s vyhledáváním: skupiny Zábava, Moje
+          věci, Pro rodiče, Pomoc a informace a Komunita. Běžné věci
+          (nastavení zvuku, vzhledu a jazyka, nápověda, aktualizace)
+          jsou bez PINu; za PINem jsou jen citlivé věci pro rodiče —
+          Účet rodiče (Synthesis ID), záznamy hovorů, správa profilů,
+          přehled pokroku a vlastní situace
         </li>
       </ul>
       <p>
@@ -140,7 +143,7 @@ export default function HelpStart({ onShowIntro, onShowGuide }: Props) {
         </li>
       </ul>
       <p>
-        Android aplikace (APK) 1.20.3 je připravená jako beta/testovací verze — stejná aplikace jako web a PWA. Stará APK 1.18.7 je kvůli známým vážným vadám stažená a nepoužívejte ji.
+        Android aplikace (APK) 1.20.8 je připravená jako beta/testovací verze — stejná aplikace jako web a PWA. Stará APK 1.18.7 je kvůli známým vážným vadám stažená a nepoužívejte ji.
       </p>
       <p>
         Volba se zapamatuje: když jste si vybrali učení na webu, při
