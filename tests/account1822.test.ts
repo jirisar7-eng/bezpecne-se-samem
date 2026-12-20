@@ -7,14 +7,14 @@ const login = readFileSync("src/components/settings/account/SettingsAccountLogin
 const i18n = readFileSync("src/lib/i18n.ts", "utf8");
 test("text se neopakuje a dlouhý odstavec před akcemi zmizel", () => {
   assert.doesNotMatch(hub, /Účet rodiče je volitelný — aplikace funguje plně i bez něj, jen\s+lokálně\. Synchronizace/);
-  assert.equal((hub.match(/Nejste přihlášeni\./g) ?? []).length, 2);
+  assert.equal((hub.match(/Nepřihlášeno\./g) ?? []).length, 1);
 });
 test("hlavní akce hned pod stavem, obě režimy", () => {
   assert.match(hub, /Přihlásit se/); assert.match(hub, /Založit účet/);
   assert.match(hub, /openLogin\("register"\)/); assert.match(login, /initialMode/);
   assert.ok(hub.indexOf("Přihlásit se") < hub.indexOf("Co účet umí"));
 });
-test("přihlášený: odhlášení nahoře v hubu", () => {
+test("přihlášený: odhlášení za PINem na konci hubu (1.20.9)", () => {
   assert.match(hub, /logoutParent\(base\)/); assert.match(hub, /Odhlásit se/);
 });
 test("vysvětlení rozbalovací a poctivé o synchronizaci", () => {
@@ -22,7 +22,7 @@ test("vysvětlení rozbalovací a poctivé o synchronizaci", () => {
   assert.match(hub, /volitelně k synchronizaci mezi zařízeními/);
 });
 test("souhlas a ChatGPT jako řádky se šipkou", () => {
-  assert.equal((hub.match(/className="chev"/g) ?? []).length, 6);
+  assert.equal((hub.match(/className="chev"/g) ?? []).length, 10); // + zařízení/heslo/data (1.20.9) + Administrace
   assert.match(hub, /menu-row[\s\S]*Synchronizace mezi zařízeními/);
 });
 test("SK fráze existují", () => {

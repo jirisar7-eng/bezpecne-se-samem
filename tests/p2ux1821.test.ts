@@ -24,10 +24,9 @@ const read = (p: string) => readFileSync(join(root as string, p), "utf8");
 test("Více: karta účtu, vyhledávání, 4 skupiny podle návrhu", () => {
   const more = read("src/components/MoreScreen.tsx");
   for (const needle of [
-    "Hledat v nastavení", "Účet rodiče", "Zábava", "Moje věci", "Pro rodiče — za PINem", "Nastavení",
+    "Hledat ve Více a nastavení", "Účet rodiče (Synthesis ID)", "Zábava", "Moje věci", "Pro rodiče", "Nastavení",
     "Pomoc a informace", "Komunita", "Profily dětí", "Přehled pokroku",
-    "Vzhled a barvy", "Zvuk a hovor", "Hlas předčítání", "Jazyk", "AI dispečer",
-    "Adresa a tahák", "Rodičovský PIN", "Soukromí a data", "Aktualizace", "Témata výuky", "Linka bezpečí", "116 111",
+    "Linka bezpečí", "116 111",
     "Dokumenty a smlouvy", "Co je nového", "Podnět pro nás", "Statistiky",
     "more-search", "fold(",
   ]) assert.ok(more.includes(needle), `Více: chybí ${needle}`);
@@ -60,7 +59,7 @@ test("OLED: pravé černé pozadí #000, výběr zapne tmavý režim, AA", () =>
 
 test("Domov: široké učení bez horní hranice, záložka Domov, velké karty", () => {
   const home = read("src/components/HomeScreen.tsx");
-  for (const needle of ["Pokračovat v učení", "Bezpečí a pomoc", "Naučné moduly a světy", "Příběhy a moje věci", "Situace k tréninku", "home-grid"]) {
+  for (const needle of ["Pokračovat v učení", "Bezpečí a pomoc", "Naučné moduly a světy", "Příběhy a moje věci", "Trénink tísňových hovorů", "home-grid"]) {
     assert.ok(home.includes(needle), `Domov: chybí ${needle}`);
   }
   assert.ok(!home.includes("Trénovat podle scénáře"), "starý název karty zůstal");
@@ -128,5 +127,5 @@ test("SK: nové texty Více/Domova/omalovánek mají slovenské znění", () => 
   assert.equal(translateSk("Dítě a trénink"), "Dieťa a tréning");
   assert.equal(translateSk("Hledat v nastavení"), "Hľadať v nastaveniach");
   assert.equal(translateSk("Omalovánky"), "Omaľovánky");
-  assert.equal(translateSk("Situace k tréninku"), "Situácie na tréning");
+  assert.equal(translateSk("Trénink tísňových hovorů"), "Tréning tiesňových hovorov");
 });

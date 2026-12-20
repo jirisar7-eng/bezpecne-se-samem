@@ -107,7 +107,7 @@ test("QA-004 platný jen ?ucet=1, neplatný parametr účet neotevře", () => {
   for (const bad of ["?ucet=0", "?ucet=", "?ucet=ano", "?ucet=2", "?ucet"]) {
     assert.equal(parseAccountDeepLink(bad, ""), null, bad);
   }
-  assert.equal(requiresPinForDeepLink(parseAccountDeepLink("?ucet=1&lang=sk", "")), true);
+  assert.equal(requiresPinForDeepLink(parseAccountDeepLink("?ucet=1&lang=sk", "")), false); // 1.20.9 přihlášení bez PINu
   // Token z e-mailu dál bez PINu, i s jazykem.
   assert.equal(requiresPinForDeepLink(parseAccountDeepLink("?reset=t&lang=sk", "")), false);
 });

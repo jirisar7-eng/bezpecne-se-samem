@@ -45,7 +45,12 @@ test("prezentace: kompaktní měřítko webu (12. 12. 2026)", () => {
   assert.ok(css.includes("h2 { font-size: 19px;"));
   assert.ok(css.includes(".hero h1 { font-size: 26px; }"));
   assert.ok(!css.includes("48px"), "zůstal 48px prvek");
-  assert.ok(!/min-height: 56px/.test(css), "zůstal 56px ovládací prvek");
+  // Výjimka 14. 12. 2026: formulář nabídky pomoci dobrovolníka má
+  // na Jiřího pokyn dotykové plochy min. 56 px (.volform sekce);
+  // zbytek webu dál drží kompaktní 44px měřítko.
+  const cssBezVolform = css.split(".volform {")[0];
+  assert.ok(!/min-height: 56px/.test(cssBezVolform), "zůstal 56px ovládací prvek mimo formulář dobrovolníka");
+  assert.ok(css.includes(".volform input[type=\"text\"]"), "chybí moderní formulář dobrovolníka");
   for (const sel of [
     ".btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px;",
     ".mainnav a { display: flex; align-items: center; min-height: 44px;",

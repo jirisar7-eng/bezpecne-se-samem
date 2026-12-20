@@ -161,8 +161,8 @@ test("1.18.19: kompaktní třída jen na rodičovských obrazovkách", () => {
 test("1.18.19: jeden PIN číselník, zelený krok 1 a oranžové potvrzení", () => {
   const pin = read("src/components/ParentPinScreen.tsx");
   assert.equal((pin.match(/<PinPad/g) ?? []).length, 2, "setup + odemknutí, ne dva setup číselníky");
-  assert.ok(pin.includes("Krok 1 ze 2: Zadej nový PIN"));
-  assert.ok(pin.includes("Krok 2 ze 2: Zadej PIN znovu pro potvrzení"));
+  assert.ok(pin.includes("Krok 1 ze 2: Zadejte nový PIN"));
+  assert.ok(pin.includes("Krok 2 ze 2: Zadejte PIN znovu pro potvrzení"));
   assert.ok(pin.includes('variant={setupStep === 1 ? "first" : "confirm"}'));
   assert.ok(pin.includes("setSetupStep(2)"), "po prvním zadání se přepne na potvrzení");
   assert.ok(pin.includes("PINy se neshodují"), "neshoda má jasnou hlášku");
@@ -172,9 +172,9 @@ test("1.18.19: jeden PIN číselník, zelený krok 1 a oranžové potvrzení", (
   assert.ok(css.includes(".pin-variant-confirm { --pin-accent: var(--accent)"), "potvrzení není jantarové");
   assert.ok(css.includes(".pin-pad-wrap.pin-variant-confirm .pin-key"), "klávesy potvrzení se nepřebarví");
   assert.ok(css.includes(".pin-pad-wrap.pin-variant-confirm .pin-dot.filled"), "tečky potvrzení se nepřebarví");
-  assert.equal(translateSk("Krok 1 ze 2: Zadej nový PIN"), "Krok 1 z 2: Zadaj nový PIN");
+  assert.equal(translateSk("Krok 1 ze 2: Zadejte nový PIN"), "Krok 1 z 2: Zadajte nový PIN");
   assert.equal(
-    translateSk("Krok 2 ze 2: Zadej PIN znovu pro potvrzení"),
-    "Krok 2 z 2: Zadaj PIN znova na potvrdenie",
+    translateSk("Krok 2 ze 2: Zadejte PIN znovu pro potvrzení"),
+    "Krok 2 z 2: Zadajte PIN znova na potvrdenie",
   );
 });

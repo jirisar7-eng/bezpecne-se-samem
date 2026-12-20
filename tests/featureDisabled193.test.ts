@@ -51,14 +51,14 @@ test("Domov a Další trénink: vypnutý volný hovor zešedne, nenastavená AI 
   assert.ok(app.includes("feedbackEnabled={featureFlags.feedback}"));
   const home = read("src/components/HomeScreen.tsx");
   assert.ok(home.includes("freeCallEnabled: boolean"));
-  assert.ok(home.includes("disabled={!freeCallEnabled}"));
-  assert.ok(home.includes("featureDisabledClassName(freeCallEnabled)"));
-  assert.ok(home.includes('aria-describedby={!freeCallEnabled ? "home-freecall-disabled" : undefined}'));
+  assert.ok(home.includes("disabled={!freeCallAllowed}"));
+  assert.ok(home.includes("featureDisabledClassName(freeCallAllowed)"));
+  assert.ok(home.includes('aria-describedby={!freeCallAllowed ? "home-freecall-disabled" : undefined}'));
   assert.ok(home.includes("FEATURE_DISABLED_MESSAGE"));
   // Nenastavená AI rodičem: hint a cesta do nastavení zůstávají.
   assert.ok(home.includes("onClick={aiReady ? onFreeCall : onAiSettings}"));
   assert.ok(home.includes("aiHint.replace"));
-  assert.ok(home.includes("featureDisabledClassName(freeCallEnabled)"));
+  assert.ok(home.includes("featureDisabledClassName(freeCallAllowed)"));
   const section = read("src/components/MoreTrainingSection.tsx");
   assert.ok(section.includes("freeCallEnabled: boolean"));
   assert.ok(section.includes("featureDisabledClassName(freeCallEnabled)"));
@@ -91,7 +91,7 @@ test("registrace: tlačítka zešednou a hláška je jednotná", () => {
   // I odesílací a Google registrační tlačítko jsou při vypnuté
   // registraci disabled, přihlášení existujícího účtu běží dál.
   assert.ok(login.includes("!registrationEnabled ||"));
-  assert.ok(login.includes('mode === "register" && (!termsAccepted || !parentGuardian || !registrationEnabled)'));
+  assert.ok(login.includes('mode === "register" && (!termsAccepted || !parentGuardian || !registrationEnabled || usageTypes.length === 0)'));
   assert.ok(login.includes("FEATURE_DISABLED_MESSAGE"));
 });
 
@@ -112,7 +112,7 @@ test("serverová AI a sync: řádky zešednou, ale zůstanou klikací kvůli pr�
   assert.ok(consent.includes("FEATURE_DISABLED_MESSAGE"));
   // Nový souhlas nejde udělit, odvolání (serverConsent=true) jde.
   assert.ok(consent.includes("disabled={!getSessionToken() || (!serverAiEnabled && !serverConsent)}"));
-  assert.ok(consent.includes("Export celého účtu a smazání účtu"));
+  assert.ok(consent.includes("Export celého účtu a smazání celého účtu"));
 
   const sync = read("src/components/settings/account/SettingsAccountSync.tsx");
   assert.ok(sync.includes("feature-disabled-banner"));
@@ -128,7 +128,8 @@ test("serverová AI a sync: řádky zešednou, ale zůstanou klikací kvůli pr�
 test("obrazovky vypnutého volného hovoru a podnětů mají jednotnou hlášku", () => {
   const app = read("src/App.tsx");
   assert.ok(app.includes("<h2>Volný hovor je dočasně vypnutý</h2>"));
-  assert.ok(app.includes("{FEATURE_DISABLED_MESSAGE} Scénáře a trénink dál fungují."));
+  assert.ok(app.includes("FEATURE_DISABLED_MESSAGE} Scénáře a trénink dál fungují."));
+  assert.ok(app.includes("předškolním režimu vypnuté"), "předškolní brána volného hovoru v App");
   assert.ok(app.includes("<h2>Podněty jsou dočasně vypnuté</h2>"));
   assert.ok(app.includes('<p className="sub">{FEATURE_DISABLED_MESSAGE}</p>'));
   assert.ok(!app.includes("dočasně vypnul pro všechny"));
@@ -137,16 +138,16 @@ test("obrazovky vypnutého volného hovoru a podnětů mají jednotnou hlášku"
   assert.ok(flags.includes("safetyExit: false"));
 });
 
-test("verze 1.20.3 a changelog CZ+SK", () => {
+test("verze 1.20.8 a changelog CZ+SK", () => {
   const changelog = read("src/data/changelog.ts");
   // Verze žije v data/version.ts (code-splitting), changelog ji re-exportuje.
-  assert.ok(read("src/data/version.ts").includes('APP_VERSION = "1.20.3"'));
-  assert.ok(changelog.includes('version: "1.20.3 beta"'));
+  assert.ok(read("src/data/version.ts").includes('APP_VERSION = "1.20.10"'));
+  assert.ok(changelog.includes('version: "1.20.7 beta"'));
   const entry = changelog.match(/version: "1\.19\.4 beta",\s+date: "[^"]+",\s+changes: \[\s+"([^"]+)"/)?.[1] ?? "";
   assert.ok(entry.includes("dočasně vypnutý"), "changelog 1.20.0 chybí zmínka o vypnutí volného hovoru");
   const sk = translateSk(entry);
   assert.ok(sk.includes("dočasne vypnutý"), "slovenský changelog 1.20.0 není přeložený");
   assert.ok(!sk.includes("dočasně vypnutý"));
-  assert.ok(read("CHANGELOG.md").includes("## 1.20.3 beta"));
-  assert.ok(read("README.md").includes("Stav platforem (1.20.3)"));
+  assert.ok(read("CHANGELOG.md").includes("## 1.20.8 beta"));
+  assert.ok(read("README.md").includes("Stav platforem (1.20.8)"));
 });

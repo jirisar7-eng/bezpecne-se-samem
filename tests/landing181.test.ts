@@ -29,7 +29,7 @@ test("1.18.1: domov je landing z navrhu - hero se Samem + 3 karty dovnitr aplika
   // ve spodní navigaci (ne duplicita na Domově).
   for (const title of [
     "Zavolat dispečerovi",
-    "Situace k tréninku",
+    "Trénink tísňových hovorů",
     "Pokrok a hvězdičky",
   ]) {
     assert.ok(home.includes(title), `domov: chybi dlazdice ${title}`);
@@ -53,7 +53,7 @@ test("1.18.1: na domove neni volba platforem ani Zacit trenovat", () => {
     "Učit se přímo na webu",
     "Nainstalovat jako aplikaci (PWA)",
     "Poslední APK 1.18.7 ke stažení",
-    "O Android aplikaci (APK) 1.20.3 beta",
+    "O Android aplikaci (APK) 1.20.8 beta",
     "Začít trénovat",
   ]) {
     assert.ok(!home.includes(stale), `domov: nepatri sem ${stale}`);
@@ -104,7 +104,7 @@ test("1.18.1: vstupni stranka si volbu platforem porad nechava (jen pro nove nav
   for (const choice of [
     "Učit se přímo na webu",
     "Nainstalovat jako aplikaci (PWA)",
-    "O Android aplikaci (APK) 1.20.3 beta",
+    "O Android aplikaci (APK) 1.20.8 beta",
   ]) {
     assert.ok(landing.includes(choice), `vstupni stranka: chybi volba ${choice}`);
   }

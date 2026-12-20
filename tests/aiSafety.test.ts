@@ -10,12 +10,22 @@ test("validní přeformulování projde", () => {
   assert.equal(check.ok, true);
 });
 
-test("věcný profesionální pokyn projde", () => {
+test("věcný profesionální pokyn projde jen v přesném znění (P1-GPT-01)", () => {
+  // Kritická instrukce „nezavěšuj“ se neparafrázuje: přesné
+  // schválené znění projde, parafráze ne (deterministická
+  // cesta v CallScreen AI vůbec nevolá).
   const check = validateAiReply(
-    "Dobře. Zůstaň na místě a nezavěšuj, telefon nech zapnutý.",
+    "Dobře, zůstaň kde jsi a nezavěšuj.",
     "Dobře, zůstaň kde jsi a nezavěšuj.",
   );
   assert.equal(check.ok, true);
+  assert.equal(
+    validateAiReply(
+      "Dobře. Zůstaň na místě a nezavěšuj, telefon nech zapnutý.",
+      "Dobře, zůstaň kde jsi a nezavěšuj.",
+    ).ok,
+    false,
+  );
 });
 
 test("„Neboj“ je povoleno", () => {

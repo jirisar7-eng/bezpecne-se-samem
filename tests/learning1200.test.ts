@@ -26,7 +26,7 @@ import {
 } from "../src/lib/learning";
 
 /**
- * Naučné moduly 1.20.0: První věta, Bezpečný domov a bezpečné
+ * Naučné moduly 1.20.0: Co řeknu dispečerovi, Bezpečí doma
  * místo, Emoce/hranice/říct si o pomoc. Testy hlídají data
  * (3 moduly, dovednosti, SK texty, obecné osoby, zákaz tvrzení
  * o pomoci na cestě), režimy podle potřeb bez horní věkové
@@ -112,7 +112,7 @@ test("1.20.0 data: SK překlady u všech textů, obecné osoby, žádná pomoc n
   }
 });
 
-test("1.20.0 obsah: První věta, bezpečné místo, Linka bezpečí jen informace", () => {
+test("1.20.0 obsah: Co řeknu dispečerovi, bezpečné místo, Linka bezpečí jen informace", () => {
   const [first, home, emotions] = LEARNING_MODULES;
   const firstText = allStrings(first).join(" ");
   assert.match(firstText, /co se stalo/i);
@@ -302,7 +302,7 @@ test("1.20.0 klidné opakování: nejistá dřív, jistá později, s vysvětlen
     progress, "bezpecny-domov", "bezpecne-misto", "unsure",
     "2026-12-14T10:00:00.000Z",
   );
-  const repeat = recommendNextActivity(LEARNING_MODULES, progress);
+  const repeat = recommendNextActivity(LEARNING_MODULES, progress, Date.parse("2026-12-16T10:00:00.000Z"));
   assert.ok(repeat);
   assert.equal(repeat.kind, "repeat-unsure");
   assert.equal(repeat.skillId, "bezpecne-misto");
@@ -324,7 +324,7 @@ test("1.20.0 klidné opakování: nejistá dřív, jistá později, s vysvětlen
       };
     }
   }
-  const review = recommendNextActivity(LEARNING_MODULES, allConfident);
+  const review = recommendNextActivity(LEARNING_MODULES, allConfident, Date.parse("2027-01-15T10:00:00.000Z"));
   assert.ok(review);
   assert.equal(review.kind, "review-confident");
   assert.equal(review.skillId, LEARNING_MODULES[0].skills[0].id);

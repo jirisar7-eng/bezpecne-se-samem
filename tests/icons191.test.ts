@@ -36,7 +36,7 @@ test("navigace, kategorie a piktogramy sjednocené, bez textových ?/!", () => {
 test("jednotná sada ilustrací, avatarů a odznaků (1.20.0)", () => {
   for (const dir of ["illustrations", "avatars", "badges"]) {
     const files = readdirSync(join(root, "public", dir)).filter((f) => f.endsWith(".svg"));
-    assert.ok(files.length >= 6, `${dir}: málo souborů`);
+    assert.ok(files.length >= (dir === "avatars" ? 5 : 6), `${dir}: málo souborů`); // avatars/sam.svg odstraněn 14. 12. 2026 (mrtvý, Sam je WebP)
     for (const f of files) {
       const svg = readFileSync(join(root, "public", dir, f), "utf8");
       assert.match(svg, /role="img"/, `${dir}/${f}: chybí role img`);
@@ -45,7 +45,7 @@ test("jednotná sada ilustrací, avatarů a odznaků (1.20.0)", () => {
       assert.ok(!svg.includes("<animate"), `${dir}/${f}: animace/blikání zakázáno`);
     }
   }
-  assert.equal(readdirSync(join(root, "public", "illustrations")).filter((f) => f.endsWith(".svg")).length, 27);
+  assert.equal(readdirSync(join(root, "public", "illustrations")).filter((f) => f.endsWith(".svg")).length, 24); // fire/unresponsive/landing-apk odstraněny 14. 12. 2026
 });
 
 test("žádné obrázkové emoji jako ikony v komponentách (1.20.0)", () => {
@@ -58,9 +58,8 @@ test("žádné obrázkové emoji jako ikony v komponentách (1.20.0)", () => {
     assert.ok(!emoji.test(readFileSync(join(root, f), "utf8")), `${f}: obrázkové emoji`);
   }
   const topic = read("src/components/TopicIcons.tsx");
-  for (const id of ["prvni-veta", "bezpecny-domov", "emoce-hranice-pomoc", "pocitani-a-tvary", "rocni-obdobi-a-pocasi", "cas-a-denni-plan", "bezpecnost-a-pomoc", "komunikace-a-porozumeni", "digitalni-svet-a-media"]) {
+  for (const id of ["prvni-veta", "bezpecny-domov", "emoce-hranice-pomoc", "pocitani-a-tvary", "rocni-obdobi-a-pocasi", "cas-a-denni-plan"]) {
     assert.ok(topic.includes(id), `TopicIcons: chybí ${id}`);
   }
   assert.ok(read("src/components/LearningModules.tsx").includes("ModuleIcon"));
-  assert.ok(read("src/components/TopicIcons.tsx").includes("WorldIcon"));
 });

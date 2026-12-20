@@ -118,19 +118,17 @@ test("1.18.0: vlastní barvy pořád fungují (nové klíče se dopočítají)",
   assert.equal(resolveColors(DEFAULT_THEME, "dark").sky, "#8FC1E3");
 });
 
-test("1.18.0: Sam je přesný SVG symbol z návrhu", () => {
+test("Sam je sjednocený WebP maskot (zlaté štěně v modré vestě)", () => {
   const sam = read("src/components/SamMascot.tsx");
-  assert.ok(sam.includes('viewBox="0 0 200 190"'), "Sam: viewBox");
-  for (const frag of ['cx="42" cy="78"', 'fill="#8a5a33"', 'fill="#c98d54"', 'fill="#f3ddba"', 'fill="#d94f30"', 'fill="#f6c945"', 'M52 168 q48 -26 96 0', 'M100 158 v10 M93 163 h14']) {
-    assert.ok(sam.includes(frag), `Sam: chybí ${frag}`);
-  }
+  assert.ok(sam.includes("images/sam-hlava.webp"), "Sam: WebP hlava");
+  assert.ok(!sam.includes('fill="#8a5a33"'), "Sam: starý hnědý SVG pes pryč");
   const landing = read("src/components/LandingScreen.tsx");
   assert.ok(landing.includes("SamMascot"), "landing: Sam se nepoužívá");
   assert.ok(landing.includes("train-badge"), "landing: chybí odznak TRÉNINK");
   assert.ok(landing.includes("Ahoj! Já jsem Sam."), "landing: chybí uvítání Sama");
 });
 
-test("1.18.0: Nunito je self-hostované a theme-color je zelená", () => {
+test("1.18.0: Nunito je self-hostované a theme-color je tmavší šedá stavového řádku", () => {
   // Původně Google Fonts v index.html; teď lokální woff2 subsety
   // (src/styles/fonts.css, licence OFL v public/fonts/) — viz
   // tests/bundleFonty.test.ts.
@@ -139,7 +137,7 @@ test("1.18.0: Nunito je self-hostované a theme-color je zelená", () => {
   const fontsCss = read("src/styles/fonts.css");
   assert.ok(fontsCss.includes('font-family: "Nunito"'), "fonts.css: chybí Nunito");
   assert.ok(fontsCss.includes('font-family: "Nunito Sans"'), "fonts.css: chybí Nunito Sans");
-  assert.ok(html.includes('#1F7A68'), "index.html: theme-color není #1F7A68");
+  assert.ok(html.includes('<meta name="theme-color" content="#3F454A" />'), "index.html: theme-color není tmavší šedá #3F454A (16. 12. 2026)");
 });
 
 test("1.18.0: trénink má piktogramy odpovědí, proužek kroků a pilulku Ukončit trénink", () => {
@@ -181,6 +179,6 @@ test("1.18.0: v přepracovaných obrazovkách nejsou emoji jako ikony", () => {
 });
 
 test("1.18.6: verze 1.18.6 beta (design 1.18.0 beze změny)", () => {
-  assert.equal(APP_VERSION, "1.20.3");
-  assert.equal(APP_VERSION_LABEL, "1.20.3 beta");
+  assert.equal(APP_VERSION, "1.20.10");
+  assert.equal(APP_VERSION_LABEL, "1.20.10 beta");
 });

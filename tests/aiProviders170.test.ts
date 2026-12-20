@@ -170,7 +170,7 @@ test("askAi: Cloudflare volá URL s ID účtu a modelem @cf/openai/gpt-oss-20b",
   );
 });
 
-test("askCloudflare: 404 primárního modelu → náhradní @cf/meta/llama-3.1-8b-instruct-fp8", async () => {
+test("askCloudflare: 404 primárního modelu → náhradní @cf/qwen/qwen3.8-27b", async () => {
   const seenModels: string[] = [];
   const restore = mockFetch((_url: string, init?: RequestInit) => {
     const body = JSON.parse(String(init?.body ?? "{}"));
@@ -189,7 +189,7 @@ test("askCloudflare: 404 primárního modelu → náhradní @cf/meta/llama-3.1-8
       { role: "user", text: "Hoří." },
     ]);
     assert.equal(reply, "Dobře.");
-    assert.deepEqual(seenModels, ["@cf/openai/gpt-oss-20b", "@cf/meta/llama-3.1-8b-instruct-fp8"]);
+    assert.deepEqual(seenModels, ["@cf/openai/gpt-oss-20b", "@cf/qwen/qwen3.8-27b"]);
   } finally {
     restore();
   }

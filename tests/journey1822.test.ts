@@ -9,7 +9,7 @@ import { APP_VERSION } from "../src/data/changelog";
 const root = process.cwd();
 const read = (p: string) => readFileSync(join(root, p), "utf8");
 
-test("verze 1.18.23", () => assert.equal(APP_VERSION, "1.20.3"));
+test("verze 1.18.23", () => assert.equal(APP_VERSION, "1.20.10"));
 
 test("23 zastávek den i noc, všechny uvnitř obrázku", () => {
   for (const pts of [JOURNEY_DAY, JOURNEY_NIGHT]) {

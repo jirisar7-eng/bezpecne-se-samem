@@ -25,7 +25,7 @@ assert.ok(root, "kořen projektu nenalezen");
 const read = (p: string) => readFileSync(join(root as string, p), "utf8");
 
 test("1.19.0 SAFETY_EXIT je trvale neaktivní a nic nevytočí", () => {
-  assert.equal(APP_VERSION, "1.20.3");
+  assert.equal(APP_VERSION, "1.20.10");
   assert.equal(SAFETY_EXIT_ACTIVE, false);
   assert.deepEqual(DEFAULT_SAFETY_EXIT, { parentEnabled: false, country: "cz" });
   // Ani uložené „povolení rodiče" funkci nezapne.

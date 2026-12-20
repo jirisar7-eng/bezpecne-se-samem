@@ -69,25 +69,23 @@ test("audit 1.18.6 (2c): klidný režim v nastavení nelže o zvuku", () => {
     hub.includes("na hlas nemá vliv"),
     "hub nastavení: u klidného režimu chybí, že na hlas nemá vliv",
   );
+  // QA FAIL 4: klidný režim je jen v Klid a vzhled, ne duplicitně
+  // i ve Zvuku a hovoru.
   const sound = read("src/components/settings/SettingsSound.tsx");
-  assert.ok(
-    sound.includes("Na hlas dispečera nemá vliv"),
-    "Zvuk a hovor: popis klidného režimu neodpovídá chování (hlas se nevypíná)",
-  );
+  assert.ok(!sound.includes('aria-label="Klidný režim"'), "Zvuk a hovor: duplicitní přepínač klidného režimu");
 });
 
 test("audit 1.18.6 (2d): verze je vidět v nastavení, oddíl Aplikace", () => {
-  assert.equal(APP_VERSION_LABEL, "1.20.3 beta");
+  assert.equal(APP_VERSION_LABEL, "1.20.10 beta");
+  // Duplicity 14. 12. 2026: řádek verze žije ve Více, ne v nastavení.
+  const more = read("src/components/MoreScreen.tsx");
+  assert.ok(more.includes("Co je nového"), "Více: chybí řádek Co je nového");
+  assert.ok(more.includes("value: APP_VERSION_LABEL"), "Více: řádek verze neukazuje APP_VERSION_LABEL");
   const hub = read("src/components/SettingsScreen.tsx");
-  assert.ok(hub.includes("Co je nového"), "hub nastavení: chybí řádek „Co je nového“ (UX 1.18.23, dřív Verze aplikace)");
-  assert.ok(hub.includes("verze {APP_VERSION_LABEL}"), "hub nastavení: řádek verze neukazuje APP_VERSION_LABEL");
-  assert.ok(hub.includes("Aplikace"), "hub nastavení: chybí oddíl Aplikace");
-  // Řádek se vykreslí jen když App předá onChangelog:
+  assert.ok(hub.includes("Aplikace"), "hub nastavení: chybí kategorie Aplikace");
+  assert.ok(!hub.includes('title: "Co je nového"'), "hub nastavení: duplicita Co je nového");
   const app = read("src/App.tsx");
-  assert.ok(
-    app.includes("onChangelog={() => setScreen({ name: \"changelog\" })"),
-    "App: SettingsScreen nedostává onChangelog — řádek verze by se nevykreslil",
-  );
+  assert.ok(app.includes('onChangelog={() => setScreen({ name: "changelog" })}'), "App: Více nedostává onChangelog");
 });
 
 test("audit 1.18.6 (1): hooky AddressQuiz jsou nad early returny (oprava 1.8.0)", () => {

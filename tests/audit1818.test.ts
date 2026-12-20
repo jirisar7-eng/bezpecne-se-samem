@@ -120,7 +120,6 @@ test("systémové zpět: tréninkové obrazovky se obnoví bez PINu", () => {
 
 test("systémové zpět: rodičovská část se bez odemčené relace neobnoví, nejdřív PIN", () => {
   const parent: Screen[] = [
-    { name: "settings", section: "account" },
     { name: "custom" },
     { name: "profiles", mode: "parent" },
     { name: "settings", section: "ai" },
@@ -131,6 +130,12 @@ test("systémové zpět: rodičovská část se bez odemčené relace neobnoví,
     assert.equal(resolvePopState(historyEntryFor(screen), true).kind, "restore", screen.name);
   }
   assert.equal(isParentProtectedScreen({ name: "profiles", mode: "child" }), false);
+  // 1.20.9: Účet rodiče (přihlášení) je bez PINu, správa se zamyká uvnitř.
+  assert.equal(isParentProtectedScreen({ name: "settings", section: "account" }), false);
+  assert.equal(
+    resolvePopState(historyEntryFor({ name: "settings", section: "account" }), false).kind,
+    "restore",
+  );
 });
 
 test("systémové zpět: cizí nebo poškozený záznam nechá aplikaci doma", () => {

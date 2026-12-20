@@ -255,7 +255,7 @@ test("ROD-294: obě cesty mazání používají centrální clearAllData a pocti
   assert.ok(sk.includes("Naozaj zmazať"), `SK překlad mazání: ${sk}`);
 });
 
-test("ROD-269/273: reset/ověření z odkazu bez PINu, ?ucet=1 dál přes PIN", () => {
+test("ROD-269/273 + 1.20.9: reset/ověření i ?ucet=1 bez PINu (přihlášení bez PINu)", () => {
   const reset = parseAccountDeepLink("?reset=abc", "");
   const verify = parseAccountDeepLink("", "#overeni=abc");
   const ucet = parseAccountDeepLink("?ucet=1", "");
@@ -264,11 +264,11 @@ test("ROD-269/273: reset/ověření z odkazu bez PINu, ?ucet=1 dál přes PIN", 
   assert.equal(deepLinkTokenKind(ucet), null);
   assert.equal(requiresPinForDeepLink(reset), false);
   assert.equal(requiresPinForDeepLink(verify), false);
-  assert.equal(requiresPinForDeepLink(ucet), true);
+  assert.equal(requiresPinForDeepLink(ucet), false);
   assert.equal(requiresPinForDeepLink(null), false);
   const app = read("src/App.tsx");
   assert.ok(app.includes("AccountTokenScreen"), "App vykresluje úzkou obrazovku tokenu");
-  assert.ok(app.includes("requiresPinForDeepLink(accountDeepLink)"), "PIN jen pro ?ucet=1");
+  assert.ok(app.includes('return { name: "settings", section: "account" }'), "?ucet=1 otevře rovnou účet bez PINu");
   const screen = read("src/components/AccountTokenScreen.tsx");
   assert.ok(!screen.includes("ParentPinScreen"), "úzká obrazovka PIN neodemyká");
   assert.ok(!screen.includes("markSessionUnlocked"), "úzká obrazovka PIN relaci neodemyká");

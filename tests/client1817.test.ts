@@ -340,8 +340,8 @@ test("APK 1.20.0 beta: klient nenabízí starou APK 1.18.7, stažení jen přes 
     assert.ok(!src.includes("ke stažení níže"), `${file}: nabídka stažení APK`);
   }
   const landing = read("src/components/LandingScreen.tsx");
-  assert.ok(landing.includes("O Android aplikaci (APK) 1.20.3 beta"), "landing: chybí informace o APK");
+  assert.ok(landing.includes("O Android aplikaci (APK) 1.20.8 beta"), "landing: chybí informace o APK");
   const versionJson = JSON.parse(read("version.json")) as { version: string; apkUrl?: string };
-  assert.equal(versionJson.version, "1.20.3");
+  assert.equal(versionJson.version, "1.20.10");
   assert.equal(versionJson.apkUrl, undefined);
 });

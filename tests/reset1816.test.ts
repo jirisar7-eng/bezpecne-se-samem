@@ -3,7 +3,7 @@
  * Funkčně: completePasswordReset volá POST /api/auth/reset
  * a pending token z odkazu ?reset=… se drží v sessionStorage.
  * Staticky: App odkaz zpracuje a uklidí z adresy, Účet rodiče
- * ukáže formulář nového hesla (2×, min. 8 znaků) a texty
+ * ukáže formulář nového hesla (2×, min. 12 znaků) a texty
  * o resetu jsou poctivé (e-mail jen při nastaveném odesílání).
  */
 import test from "node:test";
@@ -84,13 +84,13 @@ test("1.18.16 reset: App zpracuje ?reset= a token uklidí z adresy", () => {
   assert.ok(account.includes("peekPendingResetToken"), "Účet rodiče neotevře rovnou přihlášení");
 });
 
-test("1.18.16 reset: formulář nového hesla 2×, min. 8 znaků, hláška po úspěchu", () => {
+test("1.18.16 reset: formulář nového hesla 2×, min. 12 znaků, hláška po úspěchu", () => {
   const login = read("src/components/settings/account/SettingsAccountLogin.tsx");
   assert.ok(login.includes("Nastavení nového hesla"), "chybí nadpis formuláře");
   assert.ok(login.includes('id="set-account-new-password"'), "chybí pole nového hesla");
   assert.ok(login.includes('id="set-account-new-password-again"'), "chybí pole nového hesla znovu");
   assert.ok(login.includes("completePasswordReset"), "formulář nevolá completePasswordReset");
-  assert.ok(login.includes("newPassword.length < 8"), "chybí kontrola min. 8 znaků");
+  assert.ok(login.includes("newPassword.length < 12"), "chybí kontrola min. 12 znaků");
   assert.ok(login.includes("Hesla se neshodují"), "chybí kontrola shody hesel");
   assert.ok(
     login.includes("Heslo je změněné. Teď se můžete přihlásit novým heslem."),
