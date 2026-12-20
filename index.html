@@ -2,7 +2,10 @@
 <html lang="cs">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- viewport-fit=cover (16. 12. 2026): obsah se kreslí až pod
+         stavový řádek, proto styles.css odsazuje horní obsah o
+         env(safe-area-inset-top) — jinak se obsah pletl do hodin. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <!-- CSP (SEC-062, 1.18.21): mitigace XSS krádeže session/AI klíče
          z localStorage. script/style unsafe-inline je nutné kvůli
          inline bootstrapu motivu níže a inline stylům Reactu;
@@ -14,7 +17,10 @@
       content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; media-src 'self' blob: data:; connect-src 'self' https:; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'"
     />
     <meta name="referrer" content="no-referrer" />
-    <meta name="theme-color" content="#1F7A68" />
+    <!-- Tmavší šedý stavový řádek se světlými hodinami/ikonami
+         (16. 12. 2026, převzato z Miniher): řádek s hodinami je
+         barevně odlišený od světlého obsahu pod ním. -->
+    <meta name="theme-color" content="#3F454A" />
     <!-- Písmo Nunito + Nunito Sans je self-hostované (src/styles/fonts.css,
          woff2 subsety v bundlu, licence OFL v public/fonts/) — žádný
          požadavek na Google Fonts, funguje offline i v APK. -->
@@ -22,12 +28,6 @@
       name="description"
       content="Trénink volání tísňových linek pro děti — jen simulace, nikam se doopravdy nevolá."
     />
-    <meta name="mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-    <meta name="apple-mobile-web-app-title" content="Se Samem Web" />
-    <link rel="apple-touch-icon" href="%BASE_URL%icons/apple-touch-icon.png" />
-    <link rel="icon" type="image/png" href="%BASE_URL%icons/icon-192.png" />
     <script>
       // Tmavý motiv hned při startu (1.18.9, P2): uložený motiv
       // aktivního profilu se nastaví ještě před vykreslením, aby
@@ -59,7 +59,7 @@
          nikdy stejná jako minule. Obrázky jsou lokální (offline PWA
          precache i APK). Mimo klidný režim loop animace, klidný režim (výchozí)
          a reduced motion = statický obrázek bez animace. Skryje main.tsx. -->
-    <div id="sam-loading" role="status" aria-label="Načítám" style="position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#eaf4fb">
+    <div id="sam-loading" role="status" aria-label="Načítám" style="position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#eaf4fb;box-sizing:border-box;padding:calc(env(safe-area-inset-top,0px) + 16px) calc(env(safe-area-inset-right,0px) + 16px) calc(env(safe-area-inset-bottom,0px) + 16px) calc(env(safe-area-inset-left,0px) + 16px)">
       <img id="sam-loading-img" alt="" width="360" height="680" style="max-width:min(92vw,420px);max-height:82vh;width:auto;height:auto;border-radius:24px" />
       <video id="sam-loading-video" muted loop playsinline preload="none" aria-hidden="true" style="display:none;max-width:min(92vw,420px);max-height:82vh;width:auto;height:auto;border-radius:24px"></video>
       <!-- Jednotná decentní loading lišta aplikace (1.20.1): stejná

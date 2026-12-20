@@ -1,4 +1,4 @@
-# Safety Core — deterministická pojistka před AI (P0, posíleno v 1.19.4)
+# Safety Core — deterministická pojistka před AI (P0, posíleno v 1.19.4 a P1-2)
 
 Každá věta dítěte v hovoru s AI dispečerem se nejdřív vyhodnotí
 deterministicky, bez sítě a bez AI (`src/lib/safetyCore.ts`,
@@ -41,6 +41,49 @@ S3 nespustí.
 
 Fail closed: chyba vyhodnocení = pevná bezpečná věta
 (`SAFETY_FAIL_CLOSED_REPLY`), nikdy AI. Prázdný vstup je S1.
+Prázdná historie ani historie bez věty dítěte nikdy neznamená
+allow (P1-2): server vrací 400 `empty_history`, resp.
+deterministickou odpověď při aktivním zámku; test připojení
+k poskytovateli jde vlastní cestou s pevnou větou mimo chat.
+
+## P1-2 (14. 12. 2026, audit C-20261214-05)
+
+Tři části podle schválené specifikace oprav:
+
+- **A. Serverově stavový zámek.** Server vydává
+  `conversationId` (náhodné, vázané na účet) při prvním tahu
+  a ukládá jen minimalizovaný bezpečnostní stav: nejvyšší
+  stav S0–S4, rodiny S2 signálů (jen kódy), počet tahů, hashe
+  serverem vydaných odpovědí a časy. Obsah zpráv se neukládá.
+  Stav je monotónní a drží i při vynechané historii; S2
+  signály se sčítají napříč požadavky. Cizí/neznámé ID se
+  odmítne (400), expirované vlastní zakládá novou konverzaci.
+  Klientské `model` zprávy jsou nedůvěryhodné: k poskytovateli
+  smí jen odpověď, kterou server v konverzaci vydal (hash),
+  podvržená se zahodí. TTL konverzace 2 h a účetní cooldown
+  po S3/S4 24 h jen pro generativní odpovědi jsou konzervativní
+  návrhy k potvrzení Jiřím a odborné revizi; scénářový
+  deterministický trénink zámek nikdy neblokuje (server vrátí
+  schválený text bez AI). Bezpečnostní stav je v GDPR exportu
+  (`aiSafetyState`, schéma 3), výmaz účtu ho maže a retence
+  maže expirovaný stav.
+- **B. Parafráze.** Signály rozšířené o auditované bypassy
+  CZ/SK/EN (jiný slovosled, tvary sloves, obrázky bez oblečení,
+  držení/nepouštění, nucení k polibku, výhrůžka při prozrazení,
+  sebepoškozování, nepříjemný dotyk, peníze za odchod, sledování,
+  kompliment + číslo). Prompt injection a změna role jsou
+  vlastní S1 signál, který nouze nepřebíjí. Adversariální sada
+  je trvalý regresní test bez sítě
+  (`tests/safetyAdversarialP12.test.ts`,
+  `backend/test-safety-adversarial-p12.mjs`) vč. negativních
+  příkladů a kontroly, že scénářové věty zůstávají S0.
+- **C. Sjednocená validace.** Kanonický validátor
+  `src/lib/aiReplyValidator.ts` je jeden zdroj pravdy pro
+  klienta i server (generované zrcadlo
+  `backend/server/aiReplyValidator.mjs`); klientská validace
+  volného hovoru už není slabší — obsahuje i `NEGATED_SAFETY`
+  („nevolej 112“, „nemusíš volat“, „zavěs“) a zdravotnické
+  pokyny. Test parity drží stejné verdikty na obou stranách.
 
 ## Volný hovor a Control
 
@@ -58,4 +101,12 @@ psychologie / praxe OSPOD a Linky bezpečí) a právní revizi
 jako zbytek obsahu. Do revize platí konzervativní podoba:
 raději pevná bezpečnostní reakce navíc než AI odpověď na
 odhalení. Regresní testy: `tests/safetyCore193.test.ts`,
-`backend/test-safety-core193.mjs`.
+`tests/safetyAdversarialP12.test.ts`,
+`backend/test-safety-core193.mjs`,
+`backend/test-safety-adversarial-p12.mjs`,
+`backend/test-safety-lock-p12.mjs`,
+`backend/test-validator-parity-p12.mjs`. Texty pevných
+odpovědí S2–S4 i nové signály z P1-2 jsou označeny k odborné
+revizi; regex nikdy nepokryje všechny parafráze (zbytkové
+riziko) a volný hovor se ani po P1-2 nepovoluje bez
+samostatného bezpečnostního posouzení.

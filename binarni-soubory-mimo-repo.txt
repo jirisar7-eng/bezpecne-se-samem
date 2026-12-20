@@ -1,107 +1,12 @@
-# Binární soubory mimo repozitář — Bezpečně se Samem 1.19.4
-# Snapshot push do GitHubu binární soubory neumí, proto v repu nejsou.
-# Počet: 175 (2 woff2 písma Nunito v src/assets/fonts, 30 mp3 = 15 v public/audio + 15 v prezentace/audio,
-# 64 png vč. 39 omalovánek v public/omalovanky, 55 webp,
-# 20 PDF tiskových listů = 10 CZ v prezentace/tisk + 10 SK
-# v prezentace/sk/tisk, 3 jpg, 1 ico; prezentace 87 + public 86
-# + 2 woff2). Písma regeneruje scripts/gen-fonty.py z google/fonts
-# (licence OFL v public/fonts/, ta v repu je).
-# Seznam regenerovaný z disku 13. 12. 2026 (P3); dřív uváděl 163
-# a chybělo v něm 10 SK PDF. Cesty jsou relativní ke kořeni stromu
-# maly-zachranar-pwa (kořen repozitáře). Jak je získat: z Release /
-# nasazovacího balíčku dané verze (dist/app/audio = public/audio,
-# dist/images apod. = prezentace/images, dist/tisk = prezentace/tisk,
-# dist/sk/tisk = prezentace/sk/tisk,
-# dist/app/images/spot = public/images/spot,
-# dist/app/omalovanky = public/omalovanky); PWA ikony public/icons
-# jdou vygenerovat: python3 scripts/gen-icons.py (PIL).
-prezentace/android-chrome-192x192.png
-prezentace/android-chrome-512x512.png
-prezentace/apple-touch-icon.png
-prezentace/audio/hymna-1-112.mp3
-prezentace/audio/hymna-2-115.mp3
-prezentace/audio/hymna-3-242.mp3
-prezentace/audio/hymna-4-312.mp3
-prezentace/audio/jsme-tu-s-tebou-1-247.mp3
-prezentace/audio/jsme-tu-s-tebou-2-259.mp3
-prezentace/audio/kdy-volat-kdy-ne-1-052.mp3
-prezentace/audio/kdy-volat-kdy-ne-2-054.mp3
-prezentace/audio/klidne-misto-1-304.mp3
-prezentace/audio/klidne-misto-2-304.mp3
-prezentace/audio/klidny-hlas-1-158.mp3
-prezentace/audio/klidny-hlas-2-210.mp3
-prezentace/audio/pochod-1-118.mp3
-prezentace/audio/pochod-2-118.mp3
-prezentace/audio/znelka-027.mp3
-prezentace/favicon-16x16.png
-prezentace/favicon-32x32.png
-prezentace/favicon.ico
-prezentace/images/dispeceri.webp
-prezentace/images/instalace-aktualizace.jpg
-prezentace/images/instalace-play-protect.jpg
-prezentace/images/pisnicky.webp
-prezentace/images/qr-platba.png
-prezentace/images/rodice.webp
-prezentace/images/sam-hero.webp
-prezentace/images/scenar-alergie.webp
-prezentace/images/scenar-bezvedomi.webp
-prezentace/images/scenar-bourka.webp
-prezentace/images/scenar-cizinec-odvoz.webp
-prezentace/images/scenar-cizinec.webp
-prezentace/images/scenar-duseni.webp
-prezentace/images/scenar-kousnuti.webp
-prezentace/images/scenar-krece.webp
-prezentace/images/scenar-krvaceni.webp
-prezentace/images/scenar-nehoda.webp
-prezentace/images/scenar-otraava.webp
-prezentace/images/scenar-plyn.webp
-prezentace/images/scenar-popalenina.webp
-prezentace/images/scenar-pozar.webp
-prezentace/images/scenar-rez.webp
-prezentace/images/scenar-rodic-neni-doma.webp
-prezentace/images/scenar-samo-doma.webp
-prezentace/images/scenar-sikana.webp
-prezentace/images/scenar-tonuti.webp
-prezentace/images/scenar-vloupani.webp
-prezentace/images/scenar-zlomenina.webp
-prezentace/images/scenar-zraneni.webp
-prezentace/images/scenar-ztraceny.webp
-prezentace/images/scenare.webp
-prezentace/images/sponzori/algotech.png
-prezentace/images/sponzori/forpsi.jpg
-prezentace/images/tisk-nahledy/sam-co-reknu-dispecerovi.png
-prezentace/images/tisk-nahledy/sam-kdy-jit-do-bezpeci.png
-prezentace/images/tisk-nahledy/sam-omalovanka.png
-prezentace/images/tisk-nahledy/sam-tahak-k-vyplneni.png
-prezentace/images/tisk-nahledy/sam-tisnova-cisla.png
-prezentace/images/tisk-nahledy/sam-vanoce-darky.png
-prezentace/images/tisk-nahledy/sam-vanoce-hvezda.png
-prezentace/images/tisk-nahledy/sam-vanoce-sanky.png
-prezentace/images/tisk-nahledy/sam-vanoce-snehulak.png
-prezentace/images/tisk-nahledy/sam-vanoce-stromecek.png
-prezentace/maskable-192x192.png
-prezentace/maskable-512x512.png
-prezentace/og-image.png
-prezentace/sk/tisk/sam-co-reknu-dispecerovi.pdf
-prezentace/sk/tisk/sam-kdy-jit-do-bezpeci.pdf
-prezentace/sk/tisk/sam-omalovanka.pdf
-prezentace/sk/tisk/sam-tahak-k-vyplneni.pdf
-prezentace/sk/tisk/sam-tisnova-cisla.pdf
-prezentace/sk/tisk/sam-vanoce-darky.pdf
-prezentace/sk/tisk/sam-vanoce-hvezda.pdf
-prezentace/sk/tisk/sam-vanoce-sanky.pdf
-prezentace/sk/tisk/sam-vanoce-snehulak.pdf
-prezentace/sk/tisk/sam-vanoce-stromecek.pdf
-prezentace/tisk/sam-co-reknu-dispecerovi.pdf
-prezentace/tisk/sam-kdy-jit-do-bezpeci.pdf
-prezentace/tisk/sam-omalovanka.pdf
-prezentace/tisk/sam-tahak-k-vyplneni.pdf
-prezentace/tisk/sam-tisnova-cisla.pdf
-prezentace/tisk/sam-vanoce-darky.pdf
-prezentace/tisk/sam-vanoce-hvezda.pdf
-prezentace/tisk/sam-vanoce-sanky.pdf
-prezentace/tisk/sam-vanoce-snehulak.pdf
-prezentace/tisk/sam-vanoce-stromecek.pdf
+# Binární soubory mimo repozitář — Bezpečně se Samem 1.19.4 (plain strom)
+# Plain strom v repozitáři není (paritní kopie PWA); seznam je
+# regenerovaný z disku plain stromu 13. 12. 2026 (P3).
+# Počet: 84 (2 woff2 písma Nunito v src/assets/fonts, 15 mp3 v public/audio, 40 png vč. 39 omalovánek
+# v public/omalovanky, 27 webp). Prezentace ani PWA ikony plain
+# strom nemá — ty jsou v PWA stromu, jehož seznam má 173 položek
+# (vč. 10 SK PDF). Dřívější plain seznam byl zastaralá kopie PWA
+# seznamu (155 položek, z toho 77 v plain stromu vůbec není).
+# Cesty jsou relativní ke kořeni stromu maly-zachranar.
 public/audio/hymna-1-112.mp3
 public/audio/hymna-2-115.mp3
 public/audio/hymna-3-242.mp3
@@ -117,10 +22,6 @@ public/audio/klidny-hlas-2-210.mp3
 public/audio/pochod-1-118.mp3
 public/audio/pochod-2-118.mp3
 public/audio/znelka-027.mp3
-public/icons/apple-touch-icon.png
-public/icons/icon-192.png
-public/icons/icon-512-maskable.png
-public/icons/icon-512.png
 public/images/cesta-pokroku-den.webp
 public/images/cesta-pokroku-noc.webp
 public/images/domov-pruh.webp

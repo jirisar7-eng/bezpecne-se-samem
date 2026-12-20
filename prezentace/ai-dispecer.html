@@ -41,7 +41,7 @@
       <a class="brand" href="index.html">
         <span class="brand-mark"><img src="images/sam-mascot.svg" alt="Sam, maskot programu Bezpečně se Samem" width="44" height="42"></span>
         <span class="brand-name">Bezpečně se Samem</span>
-        <span class="brand-ver">web 1.20.3 beta</span>
+        <span class="brand-ver">web 1.20.10 beta</span>
       </a>
       <div class="lang-switch" role="group" aria-label="Jazyk / Jazyk"><a href="ai-dispecer.html" data-lang="cs" class="active" aria-current="true">CZ</a><a href="sk/ai-dispecer.html" data-lang="sk" hreflang="sk">SK</a></div>
       <a class="account-btn" href="/app/?ucet=1&lang=cs">Přihlásit / Registrace</a>
@@ -75,6 +75,7 @@
         <p class="cta-row cta-top"><a class="btn primary" href="/app/?lang=cs">Otevřít aplikaci</a></p>
         <p class="section-lead">Rodič může v nastavení zapnout AI dispečera pro scénáře. Místo předpřipravených textů pak dítěti odpovídá živý dispečer, který hraje roli cvičné osobnosti a drží se protokolu.</p>
         <p><strong>Volný hovor je v této verzi dočasně vypnutý pro všechny.</strong> Safety Core je posílené, ale odborná revize a živý retest stále čekají; bezpečnost volného hovoru proto není prokázaná. Scénáře a ostatní trénink dál fungují.</p>
+        <p>Vypnutí volného hovoru vynucuje i server pro přímé volání API: bez schválené odpovědi vestavěného českého scénáře AI neodpovídá generativně. Slovenština a vlastní scénáře proto dočasně používají připravený deterministický text dispečera, dokud nebude odborně revidovaný slovenský katalog schválených odpovědí.</p>
         <img class="page-illu" src="images/dispeceri.webp" alt="Ilustrace: hasič, zdravotnice, policistka a operátor tísňových linek" width="960" height="640" loading="lazy">
         <h2>Volný hovor jako telefonní hovor — dočasně vypnutý</h2>
         <p>Když bude znovu povolený, režim „Zavolat dispečerovi" vypadá jako klasický telefonní hovor, ne jako chat: dítě mluví do mikrofonu, AI dispečer odpovídá hlasem. Na obrazovce je vidět, kdo právě mluví, titulky poslední věty a velké tlačítko mikrofonu. Psaní je jen záloha pro děti, které nemluví, nebo když mikrofon není dostupný.</p>
@@ -100,7 +101,7 @@
   </main>
   <footer class="footer">
     <div class="wrap">
-      <p><img class="footer-sam" src="images/sam-mascot.svg" alt="" aria-hidden="true" width="36" height="34" loading="lazy"> <strong>Bezpečně se Samem</strong> — práce studia Synthesis, součást projektu „Táta má právo". Webová verze 1.20.3 beta.</p>
+      <p><img class="footer-sam" src="images/sam-mascot.svg" alt="" aria-hidden="true" width="36" height="34" loading="lazy"> <strong>Bezpečně se Samem</strong> — práce studia Synthesis, součást projektu „Táta má právo". Webová verze 1.20.10 beta.</p>
       <p><a href="/app/?lang=cs">Otevřít aplikaci</a> · <a href="stahnout.html">Stáhnout</a> · <a href="pisnicky.html">Písničky</a>
         <a href="tisk.html">Tisk</a> · <a href="https://github.com/jirisar7-eng/bezpecne-se-samem">GitHub</a> · <a href="podminky.html">Podmínky užití</a> · <a href="kontakt.html">Kontakt</a></p>
       <p>Sponzoři: <a href="sponzori.html">ALGOTECH a.s. · VEDOS Internet, a.s. · FORPSI</a> · <a href="https://tatovacesta.cz/">Táta má právo</a></p>
@@ -108,5 +109,6 @@
     </div>
   </footer>
   <script src="script.js"></script>
+  <script src="cms.js" defer></script>
 </body>
 </html>
