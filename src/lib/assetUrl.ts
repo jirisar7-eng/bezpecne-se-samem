@@ -15,7 +15,7 @@ const env = (import.meta as { env?: { BASE_URL?: string } }).env;
 
 export const BASE_URL: string = env?.BASE_URL ?? "/";
 
-/** URL souboru z public/, např. assetUrl("mascot.svg") → "/app/mascot.svg". */
+/** URL souboru z public/, např. assetUrl("images/sam-hlava.webp") → "/app/images/sam-hlava.webp". */
 export function assetUrl(path: string): string {
   return BASE_URL + path.replace(/^\//, "");
 }

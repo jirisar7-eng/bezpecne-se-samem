@@ -136,26 +136,11 @@ export function spotChoices(scene: SpotDangerScene): SpotChoice[] {
 }
 
 /**
- * Vygenerovaný obrázek podle prostředí scény (public/images/spot).
- * Obrázky jsou ilustrace prostředí, ne přesné scény s předměty —
- * proto na nich nejsou klikací značky (1.18.10, retest: značky
- * v mřížce neseděly na předmětech a obrázky neodpovídaly popisu).
- * Přiřazení podle prostředí: kuchyně=rez, koupelna=popalenina,
- * obývák=rodic-neni-doma, pokoj=krece/bourka, zahrada=zahrada,
- * park/les=ztraceny/alergie, ulice=nehoda/zlomenina, škola=sikana,
- * voda=tonuti. N06 už není exteriér domu, N01 není dřez.
+ * Vlastní generovaný obrázek každé scény (public/images/spot-danger).
+ * Obrázek ukazuje přesně 4 nebezpečná místa a bezpečné věci
+ * z voleb scény (pravidlo: obrázek = otázka); Sam stojí bezpečně
+ * stranou. Bez klikacích značek — volby jsou textové.
  */
 export function spotImage(scene: SpotDangerScene): string {
-  const byId: Record<string, string> = {
-    N01: "rez", N02: "rez", N03: "otraava", N04: "otraava",
-    N05: "popalenina", N06: "rodic-neni-doma", N07: "rodic-neni-doma",
-    N08: "krece", N09: "bourka", N10: "zahrada", N11: "zahrada",
-    N12: "alergie", N13: "ztraceny", N14: "kousnuti", N15: "nehoda",
-    N16: "nehoda", N17: "zlomenina", N18: "ztraceny", N19: "alergie",
-    N20: "ztraceny", N21: "sikana", N22: "otraava", N23: "samo-doma",
-    N24: "cizinec-odvoz", N25: "tonuti", N26: "tonuti",
-    N27: "cizinec-odvoz", N28: "cizinec-odvoz", N29: "samo-doma",
-    N30: "tonuti",
-  };
-  return `images/spot/scenar-${byId[scene.id] ?? "samo-doma"}.webp`;
+  return `images/spot-danger/${scene.id.toLowerCase()}.webp`;
 }

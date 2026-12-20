@@ -63,7 +63,7 @@ export const GUIDE_STEPS: GuideStep[] = [
         text: "Hvězdičky a pokrok patří tomu, kdo trénoval — děti se pak nepřepisují navzájem. Profil si dítě přepne samo, bez PINu; přidávat, upravovat a mazat profily může jen rodič po odemčení PINem. Poslední profil smazat nejde.",
       },
     ],
-    where: "Více → Nastavení → Profily (správa jen po odemčení PINem); přepnutí i ze spodního menu „Profily“.",
+    where: "Více → Profily dětí (správa jen po odemčení PINem); přepnutí i ze spodního menu „Profily“.",
   },
   {
     id: "address",
@@ -85,7 +85,7 @@ export const GUIDE_STEPS: GuideStep[] = [
         text: "Dispečer se v tréninku ptá na skutečnou adresu, takže si ji dítě zapamatuje. Prázdné položky se na kartě vůbec neobjeví. Jméno, telefon a e-mail se nikam neposílají nikdy. Adresa z taháku se k AI dispečerovi může dostat jen když je AI zapnuté. Profily včetně krizové karty se synchronizují jen se souhlasem rodiče v nastavení účtu; bez něj zůstávají jen v tomto zařízení.",
       },
     ],
-    where: "Více → Nastavení → Adresa a tahák",
+    where: "Více → Nastavení → Dítě a rodina → Adresa a tahák (za PINem)",
   },
   {
     id: "ai",
@@ -107,7 +107,7 @@ export const GUIDE_STEPS: GuideStep[] = [
         text: "Živé odpovědi trénují věrněji, ale rozhodnutí, komu data z hovoru patří, zůstává na vás. AI nikdy netvrdí, že pomoc je na cestě. Jméno, telefon a e-mail dítěte se do AI nikdy neposílají; adresa z krizové karty jen když je AI zapnuté. Volný hovor je v této verzi dočasně vypnutý pro všechny; scénáře a trénink dál fungují. Safety Core je posílené, ale odborná revize a živý retest stále čekají.",
       },
     ],
-    where: "Více → Nastavení → AI dispečer",
+    where: "Více → Nastavení → Volání a AI → AI dispečer (za PINem)",
   },
   {
     id: "sound",
@@ -129,11 +129,11 @@ export const GUIDE_STEPS: GuideStep[] = [
         text: "Dítě, které dispečera slyší, trénuje věrněji. Když v hovoru zamrzne nebo se bojí, brzda mu nabídne klidnou kartu s jednoduchou větou — nepočítá se to jako chyba a neubírá hvězdičku. Když v zařízení není český hlas, dispečer mluvit nebude, text zůstane vidět a trénink funguje dál. Pípnutí po vytočení hraje vždy.",
       },
     ],
-    where: "Více → Nastavení → Zvuk a hovor",
+    where: "Více → Nastavení → Zvuk, jazyk a vzhled → Zvuk a hovor (bez PINu)",
   },
   {
     id: "appearance",
-    title: "Vzhled",
+    title: "Vzhled a barvy",
     icon: "palette",
     intro:
       "Motiv, barvy a velikost textu — aby se aplikace dobře četla právě vašemu dítěti.",
@@ -151,29 +151,29 @@ export const GUIDE_STEPS: GuideStep[] = [
         text: "Větší text a klidné barvy pomůžou dětem, které hůř čtou. Rozložení a chování aplikace zůstává v obou režimech stejné. Tmavý režim má velmi tmavé pozadí — šetří oči i baterii.",
       },
     ],
-    where: "Více → Nastavení → Vzhled",
+    where: "Více → Nastavení → Zvuk, jazyk a vzhled → Vzhled a barvy (bez PINu)",
   },
   {
     id: "pin",
     title: "Rodičovský PIN",
     icon: "lock",
     intro:
-      "Čtyři číslice zamykají sekci „Více“ — nastavení, AI dispečera, adresu a tahák, profily, účet i data. Trénink ani tahák se nezamykají.",
+      "Čtyři číslice zamykají jen citlivé věci pro rodiče — účet, správu profilů, záznamy hovorů, vlastní situace, AI dispečera, adresu a tahák v nastavení, soukromí a data. Více, běžné nastavení, nápověda a aktualizace jsou bez PINu. Trénink ani tahák se nezamykají.",
     points: [
       {
         label: "Co to je",
-        text: "PIN, který se nastaví sám při prvním vstupu do „Více“ — zadáte ho dvakrát. Uložený je jen jako otisk (hash) se solí v tomto zařízení, nikdy jako text, a nikam se neposílá.",
+        text: "PIN, který se nastaví při prvním vstupu k citlivé věci pro rodiče — zadáte ho dvakrát. Uložený je jen jako otisk (hash) se solí v tomto zařízení, nikdy jako text, a nikam se neposílá.",
       },
       {
         label: "Co nastavit",
-        text: "Zvolte PIN, který dítě neuhodne. Změnit ho jde v Nastavení → Rodičovský PIN. Odemčení platí jen do zavření aplikace — při dalším spuštění je „Více“ zase zamčené.",
+        text: "Zvolte PIN, který dítě neuhodne. Změnit ho jde v Nastavení → Zabezpečení a data → Rodičovský PIN. Odemčení platí jen do zavření aplikace — při dalším spuštění jsou citlivé věci zase zamčené, běžné věci dál bez PINu.",
       },
       {
         label: "Proč to tak je",
-        text: "Dítě se nedostane k nastavení ani k údajům — a k tréninku se přitom dostane vždycky bez PINu. Špatný PIN znamená jen klidnou hlášku; po 5 pokusech je pauza 30 sekund. Zapomenutý PIN jde resetovat přes přihlášení k rodičovskému účtu; bez účtu jde v aplikaci smazat všechna data v tomto zařízení (smaže profily, pokrok i PIN, nevratně). Tahák s adresou a seznam profilů jsou záměrně čitelné bez PINu, aby je dítě v nouzi našlo hned; upravovat profily může jen rodič po odemčení.",
+        text: "Dítě se nedostane k citlivým údajům ani k jejich nastavení — a k tréninku, zvuku, vzhledu, jazyku, nápovědě i aktualizacím se přitom dostane vždycky bez PINu. Špatný PIN znamená jen klidnou hlášku; po 5 pokusech je pauza 30 sekund. Zapomenutý PIN jde resetovat přes přihlášení k rodičovskému účtu; bez účtu jde v aplikaci smazat všechna data v tomto zařízení (smaže profily, pokrok i PIN, nevratně). Tahák s adresou a seznam profilů jsou záměrně čitelné bez PINu, aby je dítě v nouzi našlo hned; upravovat profily může jen rodič po odemčení.",
       },
     ],
-    where: "Nastaví se při prvním vstupu do „Více“; změna: Více → Nastavení → Rodičovský PIN",
+    where: "Nastaví se při prvním vstupu k citlivé věci; změna: Více → Nastavení → Zabezpečení a data → Rodičovský PIN",
   },
   {
     id: "privacy",
@@ -188,13 +188,13 @@ export const GUIDE_STEPS: GuideStep[] = [
       },
       {
         label: "Co nastavit",
-        text: "Přepínač Unikátní připojení je souhlas navíc jen s denním otiskem IP pro počet unikátních připojení (IP se neukládá, otisk se do 48 hodin smaže). Když ho vypnete nebo souhlas v cookies liště odmítnete, anonymní součty běží dál a zastaví se jen otisk. Synchronizace dat na server je jen se souhlasem rodiče v nastavení Rodič a účet a jde kdykoli odvolat; po odvolání se data ze serveru vymažou.",
+        text: "Přepínač Unikátní připojení je souhlas navíc jen s denním otiskem IP pro počet unikátních připojení (IP se neukládá, otisk se do 48 hodin smaže). Když ho vypnete nebo souhlas v cookies liště odmítnete, anonymní součty běží dál a zastaví se jen otisk. Synchronizace dat na server je jen se souhlasem rodiče v Účtu rodiče (Synthesis ID) a jde kdykoli odvolat; po odvolání se data ze serveru vymažou.",
       },
       {
         label: "Proč to tak je",
-        text: "Počty nám říkají, jestli aplikace pomáhá, ale nic o vašem dítěti. Všechna data smažete v Nastavení → Soukromí a data → „Smazat všechna data aplikace“. Smazání je nevratné a aplikace pak bude jako po první instalaci.",
+        text: "Počty nám říkají, jestli aplikace pomáhá, ale nic o vašem dítěti. Všechna data smažete v Nastavení → Zabezpečení a data → Soukromí a data → „Smazat všechna data aplikace“. Smazání je nevratné a aplikace pak bude jako po první instalaci.",
       },
     ],
-    where: "Více → Nastavení → Soukromí a data",
+    where: "Více → Nastavení → Zabezpečení a data → Soukromí a data (za PINem)",
   },
 ];

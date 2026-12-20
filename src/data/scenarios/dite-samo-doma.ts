@@ -132,7 +132,7 @@ export const DITE_SAMO_DOMA: Scenario = {
   id: "dite-samo-doma",
   seq: 23,
   icon: "🛋️",
-  illustration: "illustrations/dite-samo-doma.svg",
+  illustration: "images/spot/scenar-samo-doma.webp",
   safetyBefore: "Zůstaň uvnitř a neotvírej nikomu cizímu. Když se jen bojíš, řekni to někomu dospělému, koho znáš.",
   safetyAfter: "Zůstaň uvnitř, neotvírej nikomu cizímu a nech telefon zapnutý. O Lince bezpečí 116 111 ti dospělý řekne víc — tam se volá pro radu, když nejde o nebezpečí právě teď.",
   category: "jine",

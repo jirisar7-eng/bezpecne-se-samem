@@ -109,11 +109,11 @@ const NODES: Record<string, DialogueStep> = {
   "zmena": {
     id: "zmena", stage: 6,
     skill: "popsal-situaci",
-    question: "Máš u sebe telefon a je zapnutý?",
+    question: "Změnilo se něco? Vidíš už někoho známého?",
     options: [
-      { text: "Ano, je zapnutý.", ok: true, reply: "Výborně. Nech ho zapnutý.", next: "uklidneni" },
-      { text: "Ne, nemám telefon.", ok: true, reply: "To nevadí. Zůstaň na místě a řekni to někomu dospělému.", next: "uklidneni" },
-      { text: "Nevím.", ok: true, reply: "To nevadí. Podívej se, jestli telefon svítí.", next: "uklidneni", tip: "Když nevíš, řekni to. Dispečer se tě zeptá dál." },
+      { text: "Ano, vidím někoho známého.", ok: true, reply: "Dobře. Zůstaň na místě a zamávej na něj.", next: "uklidneni" },
+      { text: "Ne, pořád nikoho nevidím.", ok: true, reply: "Dobře, že to říkáš. Zůstaň na místě, jsem tu s tebou.", next: "uklidneni" },
+      { text: "Nevím.", ok: true, reply: "To nevadí. Rozhlédni se pomalu kolem.", next: "uklidneni", tip: "Když nevíš, řekni to. Dispečer se tě zeptá dál." },
     ],
   },
   "uklidneni": {
@@ -132,7 +132,7 @@ export const ZTRACENY: Scenario = {
   id: "ztraceny",
   seq: 4,
   icon: "🧭",
-  illustration: "illustrations/lost.svg",
+  illustration: "images/spot/scenar-ztraceny.webp",
   safetyBefore: "Zůstaň, kde jsi. Nikam nechoď.",
   safetyAfter: "Zůstaň na místě a nech telefon zapnutý.",
   category: "bezpecnost",

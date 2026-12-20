@@ -135,7 +135,7 @@ export const ALERGIE: Scenario = {
   id: "alergie",
   seq: 13,
   icon: "🤧",
-  illustration: "illustrations/allergy.svg",
+  illustration: "images/spot/scenar-alergie.webp",
   safetyBefore: "Zůstaň u něj a zavolej na někoho dospělého.",
   safetyAfter: "Zůstaň u něj a nech telefon zapnutý — dispečer může volat zpátky.",
   category: "zdravi",

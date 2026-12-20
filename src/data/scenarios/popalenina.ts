@@ -135,7 +135,7 @@ export const POPALENINA: Scenario = {
   id: "popalenina",
   seq: 7,
   icon: "🔥",
-  illustration: "illustrations/burn.svg",
+  illustration: "images/spot/scenar-popalenina.webp",
   safetyBefore: "Nesahej na horkou vodu ani na konvici. Jdi kousek dál a pak volej.",
   safetyAfter: "Nech telefon u sebe a zapnutý. Na popáleninu nic nedávej, jen ji chlaď vlažnou vodou, když ti to dispečer řekne.",
   category: "zdravi",

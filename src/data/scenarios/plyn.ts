@@ -134,7 +134,7 @@ export const PLYN: Scenario = {
   id: "plyn",
   seq: 9,
   icon: "💨",
-  illustration: "illustrations/gas.svg",
+  illustration: "images/spot/scenar-plyn.webp",
   safetyBefore: "Nic nezapínej ani nevypínej — ani světlo. Jdi ven a volej až zvenku.",
   safetyAfter: "Zůstaň venku a nechoď dovnitř, dokud hasiči neřeknou, že je to bezpečné. Nech telefon zapnutý.",
   category: "pozar",

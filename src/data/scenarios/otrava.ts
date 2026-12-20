@@ -135,7 +135,7 @@ export const OTRAVA: Scenario = {
   id: "otrava",
   seq: 16,
   icon: "🤢",
-  illustration: "illustrations/poisoning.svg",
+  illustration: "images/spot/scenar-otraava.webp",
   safetyBefore: "Nic mu nedávej jíst ani pít.",
   safetyAfter: "Zůstaň u něj a nech telefon zapnutý — dispečer může volat zpátky.",
   category: "zdravi",

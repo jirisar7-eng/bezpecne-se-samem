@@ -135,7 +135,7 @@ export const ZACHVAT: Scenario = {
   id: "zachvat",
   seq: 15,
   icon: "⚡",
-  illustration: "illustrations/seizure.svg",
+  illustration: "images/spot/scenar-krece.webp",
   safetyBefore: "Nic mu nedávej do úst. Zůstaň u něj a zavolej na někoho dospělého.",
   safetyAfter: "Zůstaň u něj a nech telefon zapnutý — dispečer může volat zpátky.",
   category: "zdravi",

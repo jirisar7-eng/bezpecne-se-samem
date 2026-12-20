@@ -135,7 +135,7 @@ export const NEHODA: Scenario = {
   id: "nehoda",
   seq: 5,
   icon: "🚗",
-  illustration: "illustrations/accident.svg",
+  illustration: "images/spot/scenar-nehoda.webp",
   safetyBefore: "Nechoď na silnici. Jdi na chodník a dávej na sebe pozor.",
   safetyAfter: "Zůstaň na chodníku a nech telefon zapnutý.",
   category: "bezpecnost",
