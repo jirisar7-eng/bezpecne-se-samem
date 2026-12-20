@@ -24,7 +24,7 @@ function slice(src: string, from: string, to: string): string {
 test("dokumenty jen na webu: aplikace má rozcestník odkazů", () => {
   const screen = read("src/components/TermsScreen.tsx");
   assert.ok(screen.includes("Dokumenty a smlouvy"), "chybí nadpis rozcestníku");
-  assert.ok(screen.includes("podminky-2026-12-14"), "chybí verze znění");
+  assert.ok(screen.includes("podminky-2026-12-15"), "chybí verze znění");
   assert.ok(screen.includes("APP_VERSION_LABEL"), "chybí verze aplikace");
   for (const f of ["podminky.html", "ochrana-osobnich-udaju.html", "cookies.html", "ai-informace.html", "dobrovolnici.html", "e-smlouva-dobrovolnika.html"]) {
     assert.ok(screen.includes(f), `chybí odkaz ${f}`);

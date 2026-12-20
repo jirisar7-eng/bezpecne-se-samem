@@ -151,7 +151,7 @@ test("UCET-025: ChatGPT tlačítko je disabled s vysvětlením, žádný extern�
 });
 
 test("UCET-026: stavová karta, oddělené režimy, formulář skrytý po přihlášení", () => {
-  assert.match(loginSrc, /Nejste přihlášeni/);
+  assert.match(loginSrc, /Nepřihlášeno/);
   assert.match(loginSrc, /je v tomto zařízení\s+známý/);
   assert.match(loginSrc, /Přihlášeno\{accountEmail/);
   assert.match(loginSrc, /administrátor/);
@@ -160,8 +160,8 @@ test("UCET-026: stavová karta, oddělené režimy, formulář skrytý po přihl
   assert.match(loginSrc, /setMode\("register"\)/);
   assert.match(loginSrc, /setMode\("login"\)/);
   assert.match(loginSrc, /\{!sessionPresent && \(/);
-  assert.match(loginSrc, /\{sessionPresent && \(/);
-  assert.match(hubSrc, /Nejste přihlášeni/);
+  assert.match(loginSrc, /\{sessionPresent && parentUnlocked && \(/);
+  assert.match(hubSrc, /Nepřihlášeno/);
   assert.match(hubSrc, /Přihlášeno\{accountEmail/);
 });
 

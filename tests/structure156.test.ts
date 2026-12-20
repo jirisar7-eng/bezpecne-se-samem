@@ -21,9 +21,9 @@ assert.ok(root, "kořen projektu s src/data/changelog.ts nenalezen");
 const read = (p: string) => readFileSync(join(root, p), "utf8");
 
 test("verze je 1.18.6 beta všude, kde se ukazuje", () => {
-  assert.equal(APP_VERSION, "1.20.3");
-  assert.equal(APP_VERSION_LABEL, "1.20.3 beta");
-  assert.ok(read("package.json").includes('"version": "1.20.3"'));
+  assert.equal(APP_VERSION, "1.20.10");
+  assert.equal(APP_VERSION_LABEL, "1.20.10 beta");
+  assert.ok(read("package.json").includes('"version": "1.20.10"'));
   const changelog = read("src/data/changelog.ts");
   assert.ok(changelog.includes('version: "1.18.6 beta"'));
   assert.ok(changelog.includes('version: "1.18.5 beta"'), "historie 1.18.5 zůstává v changelogu");
@@ -110,7 +110,7 @@ test("1.15.6: nápověda, nastavení AI i podmínky popisují volný hovor a var
 
 test("1.18.17: APK 1.18.7 stažená — obrazovka jen informuje, nic ke stažení", () => {
   const apk = read("src/components/DownloadApkScreen.tsx");
-  assert.ok(apk.includes("APK) 1.20.3 beta"), "DownloadApkScreen: chybí upozornění o nedostupnosti");
+  assert.ok(apk.includes("APK) 1.20.8 beta"), "DownloadApkScreen: chybí upozornění o nedostupnosti");
   assert.ok(apk.includes("známé vážné vady"), "DownloadApkScreen: chybí vady APK 1.18.7");
   assert.ok(!apk.includes("1.18.7.apk") && apk.includes("checkApkUpdate"), "DownloadApkScreen: stažení jen přes serverové apkUrl, stará APK se nenabízí");
   assert.ok(apk.includes("Stáhnout APK"), "DownloadApkScreen: chybí stažení nové APK beta");

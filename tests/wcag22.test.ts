@@ -61,7 +61,7 @@ test("WCAG 1.4.3: vlastní barvy — muted i blueDark drží 4,5:1", () => {
 
 test("WCAG 2.4.7/2.4.11/2.5.8: fokus, scroll-padding, cíle", () => {
   assert.ok(css.includes(":focus-visible { outline: 3px solid var(--blue-dark)"), "fokus není blue-dark");
-  assert.ok(css.includes("scroll-padding-top: 88px"), "chybí scroll-padding-top pod sticky lišty");
+  assert.ok(css.includes("scroll-padding-top: calc(88px + env(safe-area-inset-top, 0px))"), "chybí scroll-padding-top pod sticky lišty");
   assert.ok(/\.toggle \{[^}]*min-height: 44px/.test(css), "toggle cíl < 44 px");
   assert.ok(css.includes("label:has(> input[type=\"checkbox\"])"), "řádek checkboxu nemá cílovou plochu");
   assert.ok(css.includes("@media (max-width: 560px) { .coloring-tools { grid-template-columns: repeat(4, 1fr); } }"), "nástroje omalovánky se nezalamují");

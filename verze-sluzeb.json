@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "popis": "Samostatné verze služeb Bezpečně se Samem a jejich kompatibilita. Schváleno Jiřím 15. 12. 2026. Každá služba má vlastní verzi; manifest říká, která kombinace spolu běží. Podrobnosti: docs/verze-sluzeb.md (PWA strom).",
+  "aktualizovano": "2026-12-20",
+  "sluzby": {
+    "aplikace": {
+      "verze": "1.20.10",
+      "versionCode": 12014,
+      "popis": "PWA + plain web aplikace + Android APK (tenký obal nad stejnou aplikací)"
+    },
+    "backend": {
+      "verze": "1.20.20",
+      "popis": "API server (Node + Express + SQLite), /api/*"
+    },
+    "control": {
+      "verze": "1.20.22",
+      "popis": "Synthesis Control administrace"
+    },
+    "web": {
+      "verze": "1.20.10",
+      "popis": "Prezentační web CZ+SK (statické stránky)"
+    }
+  },
+  "kompatibilita": {
+    "aplikace": ">=1.20.0 <1.21.0",
+    "backend": ">=1.20.0 <1.21.0",
+    "control": ">=1.20.0 <1.21.0",
+    "web": ">=1.20.0 <1.21.0",
+    "poznamka": "Rozsahy platí vůči ostatním službám řady 1.20.x: služba v rozsahu smí běžet s ostatními službami, jejichž verze je také v jejím rozsahu. Změna rozsahu = vědomé rozhodnutí při vydání, zapisuje se sem i do docs/verze-sluzeb.md."
+  }
+}

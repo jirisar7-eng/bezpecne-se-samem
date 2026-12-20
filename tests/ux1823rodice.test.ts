@@ -25,20 +25,25 @@ test("UX 1.18.23: Témata výuky jsou rozbalovací skupiny s počtem a hromadnou
 
 test("UX 1.18.23: Více vede na všechna témata nastavení a názvy sedí s cílovými stránkami", () => {
   const more = read("src/components/MoreScreen.tsx");
+  const settings = read("src/components/SettingsScreen.tsx");
+  // Duplicity 14. 12. 2026: témata nastavení žijí jen v Nastavení,
+  // dokumenty a Co je nového jen ve Více.
   for (const title of ["Témata výuky", "Hlas předčítání", "Soukromí a data", "Aktualizace",
-    "Zvuk a hovor", "Adresa a tahák", "Rodičovský PIN", "Dokumenty a smlouvy", "Co je nového"]) {
+    "Zvuk a hovor", "Adresa a tahák", "Rodičovský PIN"]) {
+    assert.ok(settings.includes(`title: "${title}"`), `Nastavení: chybí řádek „${title}“`);
+    assert.ok(!more.includes(`title: "${title}"`), `Více: duplicita „${title}“`);
+  }
+  for (const title of ["Dokumenty a smlouvy", "Co je nového"]) {
     assert.ok(more.includes(`title: "${title}"`), `Více: chybí řádek „${title}“`);
   }
   for (const old of ["Zvuk a hlas", "Adresa a krizová karta", "PIN rodiče", "Podmínky a soukromí"]) {
     assert.ok(!more.includes(`title: "${old}"`), `Více: starý matoucí název „${old}“ tu pořád je`);
   }
   const app = read("src/App.tsx");
-  for (const section of ["topics", "privacy"]) {
-    assert.ok(
-      app.includes(`on${section[0].toUpperCase()}${section.slice(1)}={() => goParent({ name: "settings", section: "${section}" })}`),
-      `App: Více nevede na sekci ${section}`,
-    );
-  }
+  // Duplicity 14. 12. 2026: Více vede jen na rozcestník Nastavení,
+  // citlivé kategorie (topics, privacy) jsou uvnitř za PINem.
+  assert.ok(app.includes('onSettings={() => setScreen({ name: "settings" })}'), "App: Více nevede na Nastavení");
+  assert.ok(app.includes("parentUnlocked={isSessionUnlocked()}"), "App: citlivé kategorie za PINem");
 });
 
 test("UX 1.18.23: akce jsou sticky (průvodce, editor profilu, podmínky)", () => {

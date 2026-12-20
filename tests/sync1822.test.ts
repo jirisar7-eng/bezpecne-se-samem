@@ -226,3 +226,39 @@ test("dvě zařízení: nahrání, stažení a offline konflikt se sloučí", as
   assert.equal(progress[idA].pozar.count, 5);
   assert.equal(progress[idA].uraz.stars, 2);
 });
+
+test("razítko nastavení se nastavuje při lokální úpravě (Synthesis ID fáze 3)", async () => {
+  storage.clear();
+  const { saveSettings, DEFAULT_SETTINGS: defaults } = await import("../src/lib/storage");
+  // Sync stav existuje (zařízení už synchronizovalo), razítko staré.
+  sync.loadSyncState();
+  const before = JSON.parse(storage.getItem("mz_sync_state")!);
+  before.settingsUpdatedAt = "2026-12-01T00:00:00.000Z";
+  storage.setItem("mz_sync_state", JSON.stringify(before));
+
+  saveSettings({ ...defaults, calmMode: false });
+  const after = JSON.parse(storage.getItem("mz_sync_state")!);
+  assert.ok(
+    after.settingsUpdatedAt > "2026-12-01T00:00:00.000Z",
+    "lokální úprava posunula settingsUpdatedAt",
+  );
+  // Dokument k odeslání nese nové razítko, ne staré.
+  const docs = sync.buildLocalDocuments();
+  assert.equal(docs.settings.updatedAt, after.settingsUpdatedAt);
+
+  // markSyncDirty('settings') razítko posune taky.
+  const state = sync.loadSyncState();
+  state.settingsUpdatedAt = "2026-12-01T00:00:00.000Z";
+  sync.saveSyncState(state);
+  sync.markSyncDirty("settings");
+  assert.ok(sync.loadSyncState().settingsUpdatedAt! > "2026-12-01T00:00:00.000Z");
+});
+
+test("birthYear profilu: jen rok projde validací, datum ne (Synthesis ID fáze 3)", async () => {
+  const { validateProfile } = await import("../src/lib/storageValidator");
+  const baseProfile = profile(newSynthesisId("PROFILE"), "Dítě", "2026-12-17T10:00:00.000Z");
+  assert.equal(validateProfile({ ...baseProfile, birthYear: 2017 }).birthYear, 2017);
+  assert.equal(validateProfile({ ...baseProfile, birthYear: "2017-12-30" }).birthYear, null);
+  assert.equal(validateProfile({ ...baseProfile, birthYear: 2017.5 }).birthYear, null);
+  assert.equal(validateProfile({ ...baseProfile }).birthYear, null);
+});

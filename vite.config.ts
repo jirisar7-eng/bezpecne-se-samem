@@ -63,7 +63,7 @@ export default defineConfig({
         display: "standalone",
         orientation: "portrait",
         background_color: "#F4F8FC",
-        theme_color: "#1F7A68",
+        theme_color: "#3F454A", // tmavší šedý stavový řádek (16. 12. 2026)
         prefer_related_applications: false,
         related_applications: [
           { platform: "webapp", url: "/app/manifest.webmanifest", id: "/app/" },
