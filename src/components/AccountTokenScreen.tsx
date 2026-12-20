@@ -47,8 +47,8 @@ export default function AccountTokenScreen({ kind, token, apiBase, onDone }: Pro
 
   const submitReset = async () => {
     if (busy) return;
-    if (newPassword.length < 8) {
-      setMessage("Nové heslo musí mít aspoň 8 znaků.");
+    if (newPassword.length < 12) {
+      setMessage("Nové heslo musí mít aspoň 12 znaků.");
       return;
     }
     if (newPassword !== newPasswordAgain) {
@@ -67,14 +67,14 @@ export default function AccountTokenScreen({ kind, token, apiBase, onDone }: Pro
       setNewPasswordAgain("");
       setDone(true);
       setMessage(
-        "Heslo je změněné a e-mail účtu je tím ověřený. Z bezpečnostních důvodů jste byli odhlášeni — přihlaste se novým heslem v nastavení Rodič a účet (přes rodičovský PIN).",
+        "Heslo je změněné a e-mail účtu je tím ověřený. Z bezpečnostních důvodů jste byli odhlášeni — přihlaste se novým heslem v nastavení Účet rodiče (Synthesis ID) (přes rodičovský PIN).",
       );
     } catch (e) {
       if (isInvalidTokenError(e)) {
         clearPendingResetToken();
         setInvalid(true);
         setMessage(
-          "Odkaz pro reset hesla je neplatný nebo vypršel (platí 1 hodinu). Heslo ani účet se nezměnily. Nový odkaz si vyžádejte v nastavení Rodič a účet tlačítkem „Zapomněl/a jsem heslo“.",
+          "Odkaz pro reset hesla je neplatný nebo vypršel (platí 1 hodinu). Heslo ani účet se nezměnily. Nový odkaz si vyžádejte v nastavení Účet rodiče (Synthesis ID) tlačítkem „Zapomněl/a jsem heslo“.",
         );
       } else {
         setMessage(
@@ -102,14 +102,14 @@ export default function AccountTokenScreen({ kind, token, apiBase, onDone }: Pro
       setDone(true);
       setMessage(
         result.message ??
-          "E-mail je ověřený. Děkujeme. Z bezpečnostních důvodů jste byli odhlášeni — přihlaste se znovu v nastavení Rodič a účet (přes rodičovský PIN).",
+          "E-mail je ověřený. Děkujeme. Z bezpečnostních důvodů jste byli odhlášeni — přihlaste se znovu v nastavení Účet rodiče (Synthesis ID) (přes rodičovský PIN).",
       );
     } catch (e) {
       if (isInvalidTokenError(e)) {
         clearPendingVerifyToken();
         setInvalid(true);
         setMessage(
-          "Ověřovací odkaz je neplatný nebo vypršel (platí 24 hodin). Účet se nezměnil. Nový odkaz si nechte poslat v nastavení Rodič a účet tlačítkem „Poslat ověřovací e-mail znovu“.",
+          "Ověřovací odkaz je neplatný nebo vypršel (platí 24 hodin). Účet se nezměnil. Nový odkaz si nechte poslat v nastavení Účet rodiče (Synthesis ID) tlačítkem „Poslat ověřovací e-mail znovu“.",
         );
       } else {
         setMessage(
@@ -150,10 +150,10 @@ export default function AccountTokenScreen({ kind, token, apiBase, onDone }: Pro
         <>
           <p className="sub">
             Přišli jste z odkazu v e-mailu. Zadejte nové heslo k účtu
-            rodiče (aspoň 8 znaků), dvakrát stejně. Rodičovský PIN k tomu
+            rodiče (aspoň 12 znaků), dvakrát stejně. Rodičovský PIN k tomu
             nepotřebujete a tahle obrazovka nic jiného neodemyká.
           </p>
-          <label htmlFor="token-new-password">Nové heslo (min. 8 znaků)</label>
+          <label htmlFor="token-new-password">Nové heslo (min. 12 znaků)</label>
           <input
             type="password"
             id="token-new-password"
@@ -176,7 +176,7 @@ export default function AccountTokenScreen({ kind, token, apiBase, onDone }: Pro
               type="button"
               className="btn small"
               style={{ flex: 1, marginTop: 0 }}
-              disabled={busy || newPassword.length < 8 || newPasswordAgain.length < 8}
+              disabled={busy || newPassword.length < 12 || newPasswordAgain.length < 12}
               onClick={() => void submitReset()}
             >
               Nastavit nové heslo

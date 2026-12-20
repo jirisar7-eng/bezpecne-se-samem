@@ -1,8 +1,8 @@
 Bezpečně se Samem — aplikace pro Android (APK)
 ==============================================
 
-Android aplikace (APK) 1.20.3 je připravená jako beta/testovací
-verze (versionCode 12007) — tenký obal nad stejnou aplikací jako
+Android aplikace (APK) 1.20.6 je připravená jako beta/testovací
+verze (versionCode 12010) — tenký obal nad stejnou aplikací jako
 web a PWA. Stará APK 1.18.7 má známé vážné vady, je stažená
 a nepoužívejte ji.
 

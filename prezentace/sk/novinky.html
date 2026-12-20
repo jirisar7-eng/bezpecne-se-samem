@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Novinky a články — Bezpečne so Samom</title>
+<meta name="description" content="Novinky a články projektu Bezpečne so Samom: čo je nové v aplikácii a na webe.">
+<link rel="canonical" href="https://zachranar.tatovacesta.cz/sk/novinky">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="sk_SK">
+<meta property="og:site_name" content="Bezpečne so Samom">
+<meta property="og:title" content="Novinky a články — Bezpečne so Samom">
+<meta property="og:description" content="Novinky a články projektu Bezpečne so Samom: čo je nové v aplikácii a na webe.">
+<meta property="og:url" content="https://zachranar.tatovacesta.cz/sk/novinky">
+<meta property="og:image" content="https://zachranar.tatovacesta.cz/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Novinky a články — Bezpečne so Samom">
+<meta name="twitter:description" content="Novinky a články projektu Bezpečne so Samom: čo je nové v aplikácii a na webe.">
+<link rel="alternate" hreflang="cs" href="https://zachranar.tatovacesta.cz/novinky">
+<link rel="alternate" hreflang="sk" href="https://zachranar.tatovacesta.cz/sk/novinky">
+<link rel="alternate" hreflang="x-default" href="https://zachranar.tatovacesta.cz/novinky">
+<link rel="icon" href="../favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="../favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="../favicon-16x16.png">
+<link rel="apple-touch-icon" sizes="180x180" href="../apple-touch-icon.png">
+<link rel="manifest" href="../site.webmanifest">
+<meta name="theme-color" content="#1F7A68">
+<link rel="stylesheet" href="../styles.css">
+</head>
+<body>
+<a class="skip" href="#obsah">Preskočiť na obsah</a>
+<header class="topbar"><div class="wrap topbar-in">
+<a class="brand" href="index.html"><span class="brand-name">Bezpečne so Samom</span></a>
+<div class="lang-switch" role="group" aria-label="Jazyk / Jazyk"><a href="../novinky.html" data-lang="cs" hreflang="cs">CZ</a><a href="novinky.html" data-lang="sk" class="active" aria-current="true">SK</a></div>
+<button class="nav-toggle" type="button" aria-expanded="false" aria-controls="mainnav">
+<span class="sr-only">Menu</span>
+<span aria-hidden="true">☰</span>
+</button>
+<nav id="mainnav" class="mainnav" aria-label="Hlavná navigácia"><a href="index.html">Úvod</a>
+<a href="novinky.html" aria-current="page">Novinky a články</a>
+<a href="tisk.html">Tlač</a></nav>
+</div></header>
+<main class="wrap" id="obsah"><h1>Novinky a články</h1>
+<div id="novinky"><p>Načítava sa…</p></div>
+<noscript><p>Zatiaľ tu nie sú žiadne publikované novinky.</p></noscript>
+</main>
+<footer class="wrap"><p>© 2026 Jiří Šár – Synthesis · <a href="tisk.html">Tlač</a></p></footer>
+<script>
+// Dynamický obsah ze sjednocené administrace; serverová verze
+// téhož seznamu běží na /sk/novinky (SEO bez JS).
+fetch('/api/content?channel=web&lang=sk').then(r=>r.json()).then(d=>{
+  const box=document.getElementById('novinky');
+  if(!d.content||!d.content.length){box.innerHTML='<p>Zatiaľ tu nie sú žiadne publikované novinky.</p>';return;}
+  box.innerHTML=d.content.map(item=>{
+    const a=document.createElement('article');a.className='card';
+    const h=document.createElement('h2');
+    const link=document.createElement('a');
+    link.href='/sk/clanok/'+item.id;
+    link.textContent=item.title;h.appendChild(link);a.appendChild(h);
+    const p=document.createElement('p');
+    p.textContent=item.excerpt||(item.body||'').slice(0,200);a.appendChild(p);
+    return a.outerHTML;
+  }).join('');
+}).catch(()=>{document.getElementById('novinky').innerHTML='<p>Zatiaľ tu nie sú žiadne publikované novinky.</p>';});
+</script>
+  <script src="../script.js"></script>
+  <script src="../cms.js" defer></script>
+</body></html>

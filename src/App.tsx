@@ -1,5 +1,11 @@
 import { Suspense, lazy, useEffect, useRef, useState } from "react";
-import { useRegisterSW } from "virtual:pwa-register/react";
+// Plain web nemá service worker PWA; aktualizace hlídá version.json.
+function useRegisterSW(_options?: unknown) {
+  return {
+    needRefresh: [false] as [boolean],
+    updateServiceWorker: async (_reload?: boolean) => {},
+  };
+}
 import StepsBar from "./components/StepsBar";
 const LearningModules = lazy(() => import("./components/LearningModules"));
 const AddressQuiz = lazy(() => import("./components/AddressQuiz"));
@@ -14,11 +20,12 @@ const CustomEditor = lazy(() => import("./components/CustomEditor"));
 const CustomList = lazy(() => import("./components/CustomList"));
 import Dialer from "./components/Dialer";
 const DownloadApkScreen = lazy(() => import("./components/DownloadApkScreen"));
-import { androidVersionCode, checkApkUpdate, downloadAndInstallApkUpdate, isAndroidShell, openExternalHttps, type ApkUpdate } from "./lib/androidShell";
+import { androidVersionCode, checkApkUpdate, isAndroidShell, type ApkUpdate } from "./lib/androidShell";
 const InstallPwaScreen = lazy(() => import("./components/InstallPwaScreen"));
 import LandingScreen from "./components/LandingScreen";
 import HomeScreen from "./components/HomeScreen";
 import IntroScreen from "./components/IntroScreen";
+import AgeCategoryScreen from "./components/AgeCategoryScreen";
 import CookieBanner from "./components/CookieBanner";
 const ParentsGuide = lazy(() => import("./components/ParentsGuide"));
 import type { GuideTarget } from "./data/parentsGuideSteps";
@@ -88,6 +95,14 @@ import {
 } from "./lib/profiles";
 import { loadEntryChoice, saveEntryChoice } from "./lib/entryChoice";
 import { acknowledgeIntro, hasAcknowledgedIntro } from "./lib/intro";
+import {
+  ageCategoryOfProfile,
+  applyAgeCategory,
+  hasAskedAgeCategory,
+  markAgeCategoryAsked,
+  shouldAskAgeCategory,
+  type AgeCategory,
+} from "./lib/ageCategory";
 import { markGuideDone, markGuideOffered, shouldOfferGuide } from "./lib/parentsGuide";
 import { clearSessionUnlocked, isPinSet, isSessionUnlocked } from "./lib/parentPin";
 import { recordTrainingCompleted, recordTrainingStarted, recordVisit } from "./lib/stats";
@@ -106,6 +121,7 @@ import {
   clearPendingResetToken,
   getKnownAccountEmail,
   getSessionToken,
+  initSafetyEventQueueFlush,
   clearPendingVerifyToken,
   peekPendingResetToken,
   peekPendingVerifyToken,
@@ -125,9 +141,10 @@ import {
   shouldOpenIntroOnLoad,
 } from "./lib/deepLink";
 import { canStartFreeCall } from "./lib/freeCall";
-import { FEATURE_DISABLED_MESSAGE, cachedFeatureFlags, fetchFeatureFlags, initialFeatureFlags, mergeFeatureFlags } from "./lib/featureFlags";
+import { FEATURE_DISABLED_MESSAGE, cachedFeatureFlags, fetchFeatureFlagsState, initialFeatureFlags, mergeFeatureFlagsWithOverride, type FeatureFlagKey } from "./lib/featureFlags";
 import { activateOrHeartbeat, cachedControlFeatures, fetchControlFeatures } from "./lib/control";
 import { historyEntryFor, resolvePopState } from "./lib/navigationHistory";
+import { useEscapeLayer } from "./lib/escapeMenu";
 import { stopVoice } from "./lib/voice";
 import { markUserInteracted, syncBackgroundMusic } from "./lib/music";
 import { resolveChristmasTheme } from "./lib/christmas";
@@ -146,6 +163,7 @@ import {
   SYNC_APPLIED_EVENT,
   initAutoSync,
   markRecordDeleted,
+  maybeEnableAdminAutoSync,
   migrateLocalIds,
 } from "./lib/sync";
 import type { ChildProfile, ProfilesState, Progress, Scenario, Screen, Settings, StepResult } from "./types";
@@ -155,7 +173,7 @@ import type { ChildProfile, ProfilesState, Progress, Scenario, Screen, Settings,
  *  SPA jinak drží jeden titulek pro všechny obrazovky. */
 const SCREEN_TITLES: Record<string, string> = {
   landing: "Úvod", installPwa: "Instalace aplikace", home: "Domov",
-  train: "Situace k tréninku", more: "Více", changelog: "Co je nového",
+  train: "Trénink tísňových hovorů", more: "Více", changelog: "Co je nového",
   help: "Nápověda", settings: "Nastavení", whichNumber: "Kdy volat které číslo",
   songs: "Písničky", coloring: "Vybarvování", linkaBezpeci: "Linka bezpečí",
   address: "Nauč se svou adresu", custom: "Vlastní situace",
@@ -192,11 +210,13 @@ export default function App() {
     // QA-003/004 (1.19.2): příchod z webu (?lang=sk, ?ucet=1)
     // míří rovnou do aplikace, ne na volbu platforem.
     try {
-      if (
-        parseAccountDeepLink(window.location.search, window.location.hash) ||
-        parseLanguageDeepLink(window.location.search) ||
-        peekPendingAccountDeepLink()
-      ) {
+      const link = parseAccountDeepLink(window.location.search, window.location.hash);
+      if ((link && !link.resetToken && !link.verifyToken) || peekPendingAccountDeepLink()) {
+        // ?ucet=1: přihlášení k Účtu rodiče je bez PINu
+        // (1.20.9), účet se otevře rovnou.
+        return { name: "settings", section: "account" };
+      }
+      if (link || parseLanguageDeepLink(window.location.search)) {
         return { name: "home" };
       }
     } catch { /* adresa nedostupná — platí uložená volba */ }
@@ -329,7 +349,7 @@ export default function App() {
     /* Nová verze SW se hledá i průběžně, ne jen při načtení stránky:
        každých 15 minut a při návratu do popředí (1.18.22). Stažení
        běží na pozadí, aktivace až rozhodnutím níže. */
-    onRegisteredSW(_swUrl, registration) {
+    onRegisteredSW(_swUrl: string, registration: ServiceWorkerRegistration | undefined) {
       if (!registration) return;
       swRegistrationRef.current = registration;
       const check = () => { void registration.update().catch(() => {}); };
@@ -421,15 +441,39 @@ export default function App() {
      obnova při startu, návratu do popředí, připojení k síti a
      každých 15 minut jako automatické aktualizace. */
   const [featureFlags, setFeatureFlags] = useState(() => initialFeatureFlags(cachedFeatureFlags(), cachedControlFeatures()));
+  // Klíče osobního odemčení přihlášeného admina (15. 12. 2026):
+  // drží se jen v paměti (necachují se), heartbeat Controlu je
+  // nesmí znovu zavřít. Obnovuje je každé načtení /api/features.
+  const overrideKeysRef = useRef<FeatureFlagKey[]>([]);
+  // Účinný extendedSync pro automatickou synchronizaci: getter
+  // v initAutoSync čte vždy aktuální hodnotu (15. 12. 2026).
+  const extendedSyncRef = useRef(false);
+  useEffect(() => {
+    extendedSyncRef.current = featureFlags.extendedSync;
+  }, [featureFlags.extendedSync]);
   useEffect(() => {
     let alive = true;
     const apiBase = settings.ai?.apiBase ?? "";
     const refresh = () => {
       // Backend i Control (veřejné přepínače bez throttlingu):
-      // funkce platí, jen když ji povolují oba (1.19.1).
-      void Promise.all([fetchFeatureFlags(apiBase), fetchControlFeatures()]).then(
-        ([flags, control]) => {
-          if (alive) setFeatureFlags(mergeFeatureFlags(flags, control ?? cachedControlFeatures()));
+      // funkce platí, jen když ji povolují oba (1.19.1). Klíče
+      // osobního odemčení admina bere hodnotu z backendu,
+      // Control je nezavře (15. 12. 2026).
+      void Promise.all([fetchFeatureFlagsState(apiBase), fetchControlFeatures()]).then(
+        ([{ flags, overrideKeys }, control]) => {
+          if (!alive) return;
+          overrideKeysRef.current = overrideKeys;
+          const merged = mergeFeatureFlagsWithOverride(
+            flags,
+            control ?? cachedControlFeatures(),
+            overrideKeys,
+          );
+          setFeatureFlags(merged);
+          // Plná automatická synchronizace jen pro admin účet
+          // s odemčeným sync + extendedSync (15. 12. 2026):
+          // sama se zapne v režimu sloučení na každém zařízení,
+          // kde je Jiří přihlášený; ruční vypnutí respektuje.
+          void maybeEnableAdminAutoSync(apiBase, overrideKeys, merged, getKnownAccountEmail());
         },
       );
     };
@@ -443,7 +487,11 @@ export default function App() {
        jen výslovná volba rodiče ze stránky Licence (lib/control). */
     const syncControl = () => {
       void activateOrHeartbeat().then((result) => {
-        if (alive && result?.features) setFeatureFlags((prev) => mergeFeatureFlags(prev, result.features));
+        if (alive && result?.features) {
+          setFeatureFlags((prev) =>
+            mergeFeatureFlagsWithOverride(prev, result.features!, overrideKeysRef.current),
+          );
+        }
       });
     };
     refresh();
@@ -546,6 +594,29 @@ export default function App() {
   const [progressByProfile, setProgressByProfile] = useState<Record<string, Progress>>(loadProgressByProfile);
   const progress: Progress = progressByProfile[profiles.activeId] ?? {};
   const profile = activeProfile(profiles);
+  /* Věková kategorie (Jiří 15. 12. 2026): při prvním spuštění se
+     Sam zeptá, pro koho aplikace je, a nastaví režim, vzhled a tón.
+     Stávající profily s režimem se znovu neptají. */
+  const [ageCategoryOpen, setAgeCategoryOpen] = useState(() =>
+    shouldAskAgeCategory(
+      activeProfile(initialProfiles.profiles),
+      hasAskedAgeCategory(),
+      Boolean(accountDeepLink),
+    ),
+  );
+  const chooseAgeCategory = (category: AgeCategory) => {
+    const applied = applyAgeCategory(profile, settings, category);
+    const nextProfiles: ProfilesState = {
+      profiles: profiles.profiles.map((p) => (p.id === profile.id ? applied.profile : p)),
+      activeId: profiles.activeId,
+    };
+    setProfiles(nextProfiles);
+    saveProfiles(nextProfiles);
+    setSettings(applied.settings);
+    saveSettings(applied.settings);
+    markAgeCategoryAsked();
+    setAgeCategoryOpen(false);
+  };
   const [customScenarios, setCustomScenarios] = useState<Scenario[]>(loadCustomScenarios);
   const [lastStars, setLastStars] = useState(0);
   /* Odznaky za odvahu (1.8.0): per profil, jen za trénink, ne za výkon. */
@@ -637,7 +708,19 @@ export default function App() {
   /* Synchronizace mezi zařízeními (1.18.22): opt-in, běží na
      pozadí jen pro přihlášeného rodiče; po sladění se stav
      aplikace znovu načte z lokálních dat. */
-  useEffect(() => initAutoSync(settings.ai?.apiBase ?? ""), [settings.ai?.apiBase]);
+  useEffect(
+    () => initAutoSync(settings.ai?.apiBase ?? "", () => extendedSyncRef.current),
+    [settings.ai?.apiBase],
+  );
+  /* Trvalá fronta bezpečnostních událostí: neodeslané hlášení
+     S2+ z klientské brány se odešle při startu, návratu online
+     a návratu do popředí — jen s účtem, ověřeným e-mailem a
+     souhlasem (ověřuje lib/serverAi při každém odeslání). */
+  useEffect(
+    () => initSafetyEventQueueFlush(settings.ai),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [settings.ai?.apiBase, settings.ai?.serverConsent, settings.ai?.accountEmailVerified],
+  );
   useEffect(() => {
     const reload = () => {
       const next = loadProfilesAndSettings();
@@ -769,6 +852,32 @@ export default function App() {
   useEffect(() => {
     setTrainingNavOpen(false);
   }, [screen.name]);
+  /* Escape menu (P3): Escape zavírá jen nejvyšší otevřenou vrstvu
+     (lib/escapeMenu), nikdy nevypíná trénink ani nemaže data.
+     Zavírací akce = stejné jako tlačítka Zavřít/Zpět/Později.
+     Intro prvního spuštění (introOpen) se Escapem nepřeskakuje,
+     stejně jako systémovým zpět; cookie lišta se neregistruje,
+     Escape nesmí rozhodnout o souhlasu. Focus se vrací na
+     vyvolávající prvek, u celoobrazovkových vrstev na obsah. */
+  const trainingNavToggleRef = useRef<HTMLButtonElement>(null);
+  const focusMain = () => mainRef.current as unknown as HTMLElement | null;
+  useEscapeLayer(trainingNavOpen, () => setTrainingNavOpen(false), () => trainingNavToggleRef.current);
+  useEscapeLayer(guideOpen, () => setGuideOpen(false), focusMain);
+  useEscapeLayer(introRevisit, () => setIntroRevisit(false), focusMain);
+  useEscapeLayer(Boolean(pinScreen), () => { clearPendingAccountDeepLink(); setPinScreen(null); }, focusMain);
+  useEscapeLayer(Boolean(tokenAction), () => {
+    clearPendingResetToken();
+    clearPendingVerifyToken();
+    setTokenAction(null);
+  }, focusMain);
+  /* Věková kategorie: Escape jen zavře, NEoznačí dotaz jako
+     zodpovězený (to dělá jen tlačítko Přeskočit). */
+  useEscapeLayer(ageCategoryOpen && !introOpen && !introRevisit, () => setAgeCategoryOpen(false), focusMain);
+  useEscapeLayer(showUpdateBanner, dismissUpdateBanner);
+  useEscapeLayer(
+    Boolean(apkUpdate && !apkUpdateDismissed && screen.name === "home" && !updateOverlayOpen),
+    () => setApkUpdateDismissed(true),
+  );
   const inTraining =
     screen.name === "dial" || screen.name === "call" || screen.name === "freeCall";
   /* Kompaktní měřítko (1.18.19): rodičovská část a informační
@@ -812,11 +921,14 @@ export default function App() {
     screen.name !== "landing" &&
     screen.name !== "installPwa";
   /**
-   * Vstup do rodičovské části (1.18.0): „Více" a všechno pod ním
-   * (nastavení, AI, profily, účet, data) je za PINem.
-   * Bez PINu = nastavení při prvním vstupu; s PINem = odemčení
-   * na tuhle relaci. Trénink, tahák ani profily v dětském režimu
-   * se nezamykají — tudy se sem nikdy nejde.
+   * Vstup k citlivým věcem pro rodiče: za PINem je jen to, co je
+   * potřeba chránit (účet, správa profilů, záznamy, vlastní
+   * situace, AI, adresa a tahák, soukromí a data, podpora
+   * s platebními údaji). Více, hub Nastavení, běžné nastavení,
+   * nápověda, aktualizace vč. instalace a přehledy bez citlivých
+   * údajů jdou bez PINu (pravidlo PIN bran 17.–18. 12. 2026).
+   * Bez nastaveného PINu = nastavení PINu při prvním vstupu
+   * k citlivé věci; s PINem = odemčení na tuhle relaci.
    */
   const goParent = (target: Screen) => {
     stopVoice();
@@ -1142,6 +1254,21 @@ export default function App() {
       </main>
     );
   }
+  if (ageCategoryOpen && !introOpen && !introRevisit) {
+    return (
+      <main className="wrap wrap-compact" ref={mainRef} tabIndex={-1}>
+        <AgeCategoryScreen
+          language={settings.language ?? "cs"}
+          current={ageCategoryOfProfile(profile)}
+          onChoose={chooseAgeCategory}
+          onSkip={() => {
+            markAgeCategoryAsked();
+            setAgeCategoryOpen(false);
+          }}
+        />
+      </main>
+    );
+  }
   if (pinScreen) {
     return (
       <main className="wrap wrap-compact" ref={mainRef} tabIndex={-1}>
@@ -1171,11 +1298,13 @@ export default function App() {
             setGuideOpen(false);
           }}
           onGoTo={(target: GuideTarget) => {
-            /* Z kroku rovnou na místo v nastavení — přes PINovou
-               bránu jako každá jiná cesta do rodičovské části.
+            /* Z kroku rovnou na místo v nastavení. Běžné cíle
+               (Zvuk a hovor, Vzhled a barvy) jsou bez PINu jako
+               všude jinde; citlivé cíle jdou přes PINovou bránu
+               (revize PIN bran 17. 12. 2026, oprava 1.20.8).
                Čekající reset/ověření z e-mailového odkazu krok
                průvodce nepřepíše (1.18.17, P1-2): vede do Účtu
-               rodiče, kde se reset/ověření dokončí. */
+               rodiče (Synthesis ID), kde se reset/ověření dokončí. */
             setGuideOpen(false);
             const destination: Screen =
               target === "profiles"
@@ -1193,12 +1322,22 @@ export default function App() {
                           : { name: "settings", section: "privacy" };
             const hasPendingAccountToken =
               peekPendingResetToken() !== null || peekPendingVerifyToken() !== null;
-            goParent(
-              resolveGuideNavigation(hasPendingAccountToken, destination, {
-                name: "settings",
-                section: "account",
-              }),
-            );
+            if (hasPendingAccountToken) {
+              // Reset/ověření z e-mailu i přihlášení jsou bez
+              // PINu (1.20.9) — rovnou do Účtu rodiče.
+              setScreen(
+                resolveGuideNavigation(hasPendingAccountToken, destination, {
+                  name: "settings",
+                  section: "account",
+                }),
+              );
+              return;
+            }
+            if (target === "sound" || target === "appearance") {
+              setScreen(destination);
+              return;
+            }
+            goParent(destination);
           }}
         />
         </Suspense>
@@ -1240,22 +1379,11 @@ export default function App() {
       {apkUpdate && !apkUpdateDismissed && screen.name === "home" && !updateOverlayOpen && (
         <div className="card update-banner" role="status">
           <p>
-            Je připravená nová verze Android aplikace {apkUpdate.version}. Aplikace
-            ji stáhne z našeho serveru, ověří její otisk a instalaci potvrdíte
-            sami v systémovém instalátoru.
+            Je připravená nová verze Android aplikace {apkUpdate.version}.
+            Aktualizaci najdete ve Více → Nastavení → Aplikace →
+            Aktualizace.
           </p>
           <div className="update-banner-actions">
-            <button
-              type="button"
-              className="btn blue small"
-              onClick={() => {
-                if (!downloadAndInstallApkUpdate(apkUpdate, settings.language ?? "cs")) {
-                  openExternalHttps(apkUpdate.apkUrl);
-                }
-              }}
-            >
-              Stáhnout aktualizaci {apkUpdate.version}
-            </button>
             <button
               type="button"
               className="btn ghost small"
@@ -1298,7 +1426,7 @@ export default function App() {
             goParent({ name: "settings", section: "ai" });
           }}
           onTerms={() => setScreen({ name: "terms" })}
-          onPrivacy={() => goParent({ name: "help", section: "privacy" })}
+          onPrivacy={() => setScreen({ name: "help", section: "privacy" })}
           onParents={() => {
             saveEntryChoice("web");
             goParent({ name: "parents" });
@@ -1327,7 +1455,7 @@ export default function App() {
           onAiSettings={() => goParent({ name: "settings", section: "ai" })}
           onSongs={() => setScreen({ name: "songs" })}
           onColoring={() => setScreen({ name: "coloring", returnTo: "home" })}
-          onAccount={() => goParent({ name: "settings", section: "account" })}
+          onAccount={() => setScreen({ name: "settings", section: "account" })}
           onMore={() => setScreen({ name: "more" })}
           onAddress={() => setScreen({ name: "address" })}
           onSpotDanger={() => setScreen({ name: "spotDanger" })}
@@ -1336,7 +1464,7 @@ export default function App() {
           onWhichNumber={() => setScreen({ name: "whichNumber" })}
           onLinkaBezpeci={() => setScreen({ name: "linkaBezpeci" })}
           onProfiles={() => goParent({ name: "profiles", mode: "parent" })}
-          onLearning={(moduleId) => setScreen({ name: "learning", moduleId })}
+          onLearning={(moduleId, activityId) => setScreen({ name: "learning", moduleId, activityId })}
         />
       )}
       {screen.name === "train" && (
@@ -1360,6 +1488,7 @@ export default function App() {
         <SongsScreen
           onBack={() => setScreen({ name: screen.returnTo ?? "home" })}
           volume={settings.musicVolume}
+          language={settings.language}
           onVolumeChange={(musicVolume) => handleSettingsChange({ ...settings, musicVolume })}
         />
       )}
@@ -1376,11 +1505,11 @@ export default function App() {
       )}
       {screen.name === "more" && (
         <MoreScreen
-          accountStatus={getSessionToken() ? "Přihlášený" : "Nepřihlášený"}
+          accountStatus={getSessionToken() ? "Přihlášeno" : "Nepřihlášeno"}
           accountDetail={
             getSessionToken()
-              ? (isSessionUnlocked() ? `${getKnownAccountEmail() ?? ""}${settings.ai?.accountEmailVerified ? " · e-mail ověřený" : ""}`.replace(/^ · /, "") : "Za PINem rodiče")
-              : "Trénink funguje i bez účtu"
+              ? (isSessionUnlocked() ? `${getKnownAccountEmail() ?? ""}${settings.ai?.accountEmailVerified ? " · e-mail ověřený" : ""}`.replace(/^ · /, "") : "Správa účtu za PINem rodiče")
+              : "Přihlášení bez PINu, trénink funguje i bez účtu"
           }
           profileCount={profiles.profiles.length}
           languageLabel={settings.language === "sk" ? "Slovenčina" : "Čeština"}
@@ -1390,26 +1519,17 @@ export default function App() {
             return settings.language === "sk" ? scheme.labelSk : scheme.label;
           })()}
           aiEnabled={canStartFreeCall(settings.ai)}
-          onAccount={() => goParent({ name: "settings", section: "account" })}
+          onAccount={() => setScreen({ name: "settings", section: "account" })}
           onProfiles={() => goParent({ name: "profiles", mode: "parent" })}
           onParents={() => goParent({ name: "parents" })}
           onCallLogs={() => goParent({ name: "callLogs" })}
           onCustom={() => goParent({ name: "custom" })}
-          onAppearance={() => setScreen({ name: "settings", section: "appearance" })}
-          onSound={() => setScreen({ name: "settings", section: "sound" })}
-          onLanguage={() => setScreen({ name: "settings", section: "language" })}
-          onAiSettings={() => goParent({ name: "settings", section: "ai" })}
-          onAddress={() => goParent({ name: "settings", section: "address" })}
-          onPin={() => setPinScreen({ mode: "change", pending: { name: "more" } })}
-          onTopics={() => goParent({ name: "settings", section: "topics" })}
-          onVoice={() => setScreen({ name: "settings", section: "voice" })}
-          onPrivacy={() => goParent({ name: "settings", section: "privacy" })}
-          onPermissions={() => goParent({ name: "settings", section: "permissions" })}
-          onUpdates={() => setScreen({ name: "settings", section: "updates" })}
+          onSettings={() => setScreen({ name: "settings" })}
           onHelp={() => setScreen({ name: "help" })}
           onLinkaBezpeci={() => setScreen({ name: "linkaBezpeci" })}
           onTerms={() => setScreen({ name: "terms" })}
           onChangelog={() => setScreen({ name: "changelog" })}
+          onSupport={() => goParent({ name: "support" })}
           onFeedback={() => setScreen({ name: "feedback" })}
           feedbackEnabled={featureFlags.feedback}
           onStats={() => setScreen({ name: "stats" })}
@@ -1417,13 +1537,7 @@ export default function App() {
           onLanding={() => setScreen({ name: "landing" })}
           onSongs={() => setScreen({ name: "songs", returnTo: "more" })}
           onColoring={() => setScreen({ name: "coloring", returnTo: "more" })}
-          onLearning={() => setScreen({ name: "learning" })}
           onBadges={() => setScreen({ name: "badges" })}
-          onAddressQuiz={() => setScreen({ name: "address" })}
-          onSpotDanger={() => setScreen({ name: "spotDanger" })}
-          onDecisionStories={() => setScreen({ name: "decisionStories" })}
-          onSocialStories={() => setScreen({ name: "socialStories" })}
-          onWhichNumber={() => setScreen({ name: "whichNumber" })}
         />
       )}
       {screen.name === "profiles" && (
@@ -1433,7 +1547,7 @@ export default function App() {
           onEdit={(p) => setScreen({ name: "profileEditor", existing: p })}
           onCreate={() => setScreen({ name: "profileEditor", existing: null })}
           onDelete={handleDeleteProfile}
-          onBack={screen.mode !== "child" ? () => setScreen({ name: "settings" }) : goHome}
+          onBack={screen.mode !== "child" ? () => setScreen({ name: "more" }) : goHome}
           parentMode={screen.mode !== "child"}
           progress={progress}
           scenarios={allScenarios}
@@ -1466,7 +1580,7 @@ export default function App() {
           progress={progress}
           profileName={profile.name}
           onBack={goHome}
-          onSettings={() => goParent({ name: "settings" })}
+          onSettings={() => setScreen({ name: "settings" })}
           onCrisisCard={() => setScreen({ name: "crisisCard", returnTo: { name: "parents" } })}
         />
       )}
@@ -1485,7 +1599,7 @@ export default function App() {
       {screen.name === "contact" && <ContactScreen onBack={() => setScreen({ name: "more" })} />}
       {screen.name === "changelog" && <ChangelogScreen onBack={goHome} />}
       {screen.name === "help" && (
-        <HelpScreen onBack={goHome} onChangelog={() => setScreen({ name: "changelog" })} onDownloadApk={() => goParent({ name: "downloadApk" })} onSupport={() => goParent({ name: "support" })} initialSection={screen.section}
+        <HelpScreen onBack={goHome} onChangelog={() => setScreen({ name: "changelog" })} onDownloadApk={() => setScreen({ name: "downloadApk" })} onSupport={() => goParent({ name: "support" })} initialSection={screen.section}
           onAiSettings={() => goParent({ name: "settings", section: "ai" })} onTerms={() => setScreen({ name: "terms" })} onShowIntro={() => setIntroRevisit(true)} onShowGuide={() => setGuideOpen(true)} />
       )}
       {screen.name === "terms" && <TermsScreen onBack={goHome} language={settings.language} />}
@@ -1494,18 +1608,22 @@ export default function App() {
           settings={settings}
           onSave={handleSaveSettings}
           onSettingsChange={handleSettingsChange}
-          onBack={goHome}
+          onBack={() => setScreen({ name: "more" })}
           onHelp={(section) => setScreen({ name: "help", section })}
-          onProfiles={() => goParent({ name: "profiles", mode: "parent" })}
           onPinChange={() => setPinScreen({ mode: "change", pending: { name: "settings" } })}
           initialSection={screen.section}
-          publicEntry={["appearance","sound","voice","language","updates"].includes(screen.section ?? "") && !isSessionUnlocked()}
-          onCustom={() => goParent({ name: "custom" })}
-          onChangelog={() => setScreen({ name: "changelog" })}
-          onAppHelp={() => goParent({ name: "help" })}
+          publicEntry={screen.section === "account" || (["appearance","sound","voice","language","updates"].includes(screen.section ?? "") && !isSessionUnlocked())}
+          parentUnlocked={isSessionUnlocked()}
+          ageCategory={ageCategoryOfProfile(profile)}
+          onAgeCategory={chooseAgeCategory}
+          onRequirePin={(target) =>
+            goParent(
+              target === "account"
+                ? { name: "settings", section: "account" }
+                : { name: "settings" },
+            )
+          }
           onTerms={() => setScreen({ name: "terms" })}
-          onSupport={() => goParent({ name: "support" })}
-          onContact={() => setScreen({ name: "contact" })}
           onCallLogs={() => goParent({ name: "callLogs" })}
         />
       )}
@@ -1537,7 +1655,7 @@ export default function App() {
         />
       )}
       {screen.name === "socialDetail" && (
-        <SocialStoryDetailScreen id={screen.storyId} onBack={() => setScreen({ name: "socialStories" })} />
+        <SocialStoryDetailScreen id={screen.storyId} language={settings.language} onBack={() => setScreen({ name: "socialStories" })} />
       )}
       {screen.name === "learning" && (
         <LearningModules
@@ -1545,6 +1663,7 @@ export default function App() {
           mode={profile.learningMode ?? (profile.audience === "adult" ? "adult" : "school")}
           language={settings.language ?? "cs"}
           initialModuleId={screen.moduleId}
+          initialActivityId={screen.activityId}
           onModuleChange={setActiveLearningModuleId}
           imageSource={settings.activityImageSource ?? "generated"}
           onBack={goHome}
@@ -1592,13 +1711,13 @@ export default function App() {
           onSettingsChange={handleSettingsChange}
         />
       )}
-      {screen.name === "freeCall" && featureFlags.freeCall && (
+      {screen.name === "freeCall" && featureFlags.freeCall && (profile.learningMode ?? (profile.audience === "adult" ? "adult" : "school")) !== "preschool" && (
         <FreeCallScreen settings={settings} profile={profile} onEnd={goHome} onSettingsChange={handleSettingsChange} />
       )}
-      {screen.name === "freeCall" && !featureFlags.freeCall && (
+      {screen.name === "freeCall" && (!featureFlags.freeCall || (profile.learningMode ?? (profile.audience === "adult" ? "adult" : "school")) === "preschool") && (
         <div className="card">
           <h2>Volný hovor je dočasně vypnutý</h2>
-          <p className="sub">{FEATURE_DISABLED_MESSAGE} Scénáře a trénink dál fungují.</p>
+          <p className="sub">{(profile.learningMode ?? (profile.audience === "adult" ? "adult" : "school")) === "preschool" ? "Volný AI hovor a skutečné volání jsou v předškolním režimu vypnuté — společně s dospělým." : FEATURE_DISABLED_MESSAGE} Scénáře a trénink dál fungují.</p>
           <button className="btn" onClick={goHome}>Zpět domů</button>
         </div>
       )}
@@ -1625,6 +1744,7 @@ export default function App() {
             </div>
           )}
           <button
+            ref={trainingNavToggleRef}
             type="button"
             className="training-nav-toggle"
             aria-label={trainingNavOpen ? "Zavřít menu" : "Otevřít menu"}
