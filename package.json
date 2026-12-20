@@ -1,27 +1,15 @@
 {
-  "name": "maly-zachranar",
+  "description": "Univerzální licenční a řídicí služba Synthesis (pseudonymní instalace, COMMUNITY licence, feature flags).",
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "name": "synthesis-control",
   "private": true,
-  "license": "MIT",
-  "version": "1.20.3",
-  "type": "module",
   "scripts": {
-    "build": "tsc -b && vite build",
-    "dev": "vite",
-    "preview": "vite preview",
-    "test": "node scripts/run-tests.mjs"
+    "start": "node src/index.mjs",
+    "test": "node --test test/control.test.mjs test/admin192.test.mjs test/admin-login.test.mjs test/volunteers.test.mjs test/volunteer-workspace.test.mjs test/sam-licenses.test.mjs test/full-system.test.mjs test/mobile-theme.test.mjs test/control-funkce.test.mjs test/menu-presmerovani.test.mjs test/project-separation.test.mjs test/project-home.test.mjs test/etapa1-pozornost.test.mjs test/etapa2-projekty-pozvanky.test.mjs test/etapa3-detaily.test.mjs test/etapa4-5-podpora-funkce.test.mjs test/etapa6-7-provoz-web.test.mjs test/sablony-podpory.test.mjs test/hromadne-operace.test.mjs test/export-statistik.test.mjs test/nove-projekty.test.mjs test/audit-struktury.test.mjs test/api-klice.test.mjs test/ui-napoveda-funkce.test.mjs test/qa-mobil-0030.test.mjs test/bezpecnost-0200.test.mjs test/napoveda-0330.test.mjs test/agent-konektor.test.mjs test/agent-audit-0430.test.mjs test/agent-admin-1214.test.mjs test/agent-onboarding-1215.test.mjs test/muse-navod-1216.test.mjs test/rozcestnik-1217.test.mjs test/synthesis-id-1219.test.mjs test/agent-tokeny-ui-1219.test.mjs test/agent-ucty-role-1219.test.mjs test/agent-tokeny-admin-1220.test.mjs test/rozvrzeni-1221.test.mjs test/rozvrzeni-1222.test.mjs test/agent-projekty-1223.test.mjs",
+    "create-admin": "node src/create-admin.mjs"
   },
-  "dependencies": {
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1",
-    "vite-plugin-pwa": "^0.20.5"
-  },
-  "devDependencies": {
-    "@types/react": "^18.3.3",
-    "@types/react-dom": "^18.3.0",
-    "@vitejs/plugin-react": "^4.3.1",
-    "jsdom": "^31.3.0",
-    "typescript": "^5.5.3",
-    "vite": "^5.3.4"
-  },
-  "description": "Bezpečně se Samem — trénink volání tísňových linek pro děti (112/155/150/158)"
+  "type": "module",
+  "version": "1.20.23"
 }
