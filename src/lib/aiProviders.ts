@@ -41,7 +41,7 @@
  *
  * Cloudflare Workers AI (1.17.0): POST
  * https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1/chat/completions,
- * model @cf/openai/gpt-oss-20b (náhradní @cf/meta/llama-3.1-8b-instruct-fp8).
+ * model @cf/openai/gpt-oss-20b (náhradní @cf/qwen/qwen3.8-27b).
  * Potřebuje ID účtu + API token. Limity 10 000 Neuronů/den, 300/min.
  * Netrénuje.
  */
@@ -145,7 +145,7 @@ async function openAiChatGenerate(
       }),
       signal,
     });
-    if (res.status === 404) return null;
+    if (res.status === 404 || res.status === 410) return null;
     if (!res.ok) {
       const err = new Error(`AI API: HTTP ${res.status}`) as Error & { httpStatus: number };
       err.httpStatus = res.status;
