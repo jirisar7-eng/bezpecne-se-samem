@@ -3,6 +3,8 @@
  * Texty doslova z návrhu obsahu 1.18.5 (navrh-obsah-1.18.5.md,
  * sekce C); znění se neupravuje. Jeden krok = jedna obrazovka,
  * žádný test ani hodnocení, kdykoli přerušitelné.
+ * Každý příběh má vlastní obrázek se Samem
+ * (public/images/social-stories/s01–s30.webp, offline) a alt CZ+SK.
  */
 
 import type { SocialStory } from "./learning185";
@@ -12,6 +14,8 @@ export const SOCIAL_STORIES: SocialStory[] = [
     id: "S01",
     title: "Co se stane, když zavoláš 112",
     topic: "volání pomoci",
+    image: "images/social-stories/s01.webp",
+    imageAlt: { cs: "Sam a dítě telefonuje z domova, dospělý stojí vedle", sk: "Sam a dieťa telefonuje z domu, dospelý stojí vedľa" },
     defaultVisible: true,
     review: [],
     steps: [
@@ -28,6 +32,8 @@ export const SOCIAL_STORIES: SocialStory[] = [
     id: "S02",
     title: "Co se stane, když přijede sanitka",
     topic: "záchranná služba",
+    image: "images/social-stories/s02.webp",
+    imageAlt: { cs: "Sam a dítě se dívají na příjezd sanitky, záchranář mává", sk: "Sam a dieťa sa dívajú na príchod sanitky, záchranár máva" },
     defaultVisible: true,
     review: ["health"],
     steps: [
@@ -44,6 +50,8 @@ export const SOCIAL_STORIES: SocialStory[] = [
     id: "S03",
     title: "Co se stane v nemocnici",
     topic: "nemocnice",
+    image: "images/social-stories/s03.webp",
+    imageAlt: { cs: "Sam a dítě s dospělým v čekárně nemocnice u recepce", sk: "Sam a dieťa s dospelým v čakárni nemocnice pri recepcii" },
     defaultVisible: true,
     review: ["health"],
     steps: [
@@ -60,6 +68,8 @@ export const SOCIAL_STORIES: SocialStory[] = [
     id: "S04",
     title: "Co dělá policista",
     topic: "policie",
+    image: "images/social-stories/s04.webp",
+    imageAlt: { cs: "Sam, dítě a policista si povídají v parku", sk: "Sam, dieťa a policajt sa rozprávajú v parku" },
     defaultVisible: true,
     review: [],
     steps: [
@@ -76,6 +86,8 @@ export const SOCIAL_STORIES: SocialStory[] = [
     id: "S05",
     title: "Co dělají hasiči u požáru",
     topic: "hasiči",
+    image: "images/social-stories/s05.webp",
+    imageAlt: { cs: "Sam a dítě se z dálky dívají, jak hasiči hasí vodou", sk: "Sam a dieťa sa z diaľky dívajú, ako hasiči hasia vodou" },
     defaultVisible: true,
     review: ["fire"],
     steps: [
@@ -92,6 +104,8 @@ export const SOCIAL_STORIES: SocialStory[] = [
     id: "S06",
     title: "Jak probíhá návštěva u lékaře",
     topic: "lékař",
+    image: "images/social-stories/s06.webp",
+    imageAlt: { cs: "Sam a lékař poslouchá dítě fonendoskopem", sk: "Sam a lekár počúva dieťa fonendoskopom" },
     defaultVisible: false,
     review: ["health"],
     steps: [
@@ -108,6 +122,8 @@ export const SOCIAL_STORIES: SocialStory[] = [
     id: "S07",
     title: "Co se stane, když jedeš sanitkou",
     topic: "sanitka",
+    image: "images/social-stories/s07.webp",
+    imageAlt: { cs: "Sam a dítě leží na lehátku v sanitce, záchranář sedí vedle", sk: "Sam a dieťa leží na lehátku v sanitke, záchranár sedí vedľa" },
     defaultVisible: false,
     review: ["health"],
     steps: [
@@ -124,6 +140,8 @@ export const SOCIAL_STORIES: SocialStory[] = [
     id: "S08",
     title: "Co dělá záchranář na místě",
     topic: "záchranná služba",
+    image: "images/social-stories/s08.webp",
+    imageAlt: { cs: "Sam a záchranář pomáhá dospělému na lavičce v parku", sk: "Sam a záchranár pomáha dospelému na lavičke v parku" },
     defaultVisible: false,
     review: ["health"],
     steps: [
@@ -140,6 +158,8 @@ export const SOCIAL_STORIES: SocialStory[] = [
     id: "S09",
     title: "Jak probíhá hovor s dispečerem",
     topic: "volání pomoci",
+    image: "images/social-stories/s09.webp",
+    imageAlt: { cs: "Sam a dispečer se sluchátky mluví do telefonu", sk: "Sam a dispečer so slúchadlami hovorí do telefónu" },
     defaultVisible: true,
     review: [],
     steps: [
@@ -157,6 +177,8 @@ export const SOCIAL_STORIES: SocialStory[] = [
     id: "S10",
     title: "Co se stane při dopravní nehodě",
     topic: "nehoda",
+    image: "images/social-stories/s10.webp",
+    imageAlt: { cs: "Sam a dítě se z chodníku dívají na policistu a sanitku u silnice", sk: "Sam a dieťa sa z chodníka dívajú na policajta a sanitku pri ceste" },
     defaultVisible: false,
     review: ["health"],
     steps: [
@@ -173,6 +195,8 @@ export const SOCIAL_STORIES: SocialStory[] = [
     id: "S11",
     title: "Co se stane, když se ztratíš",
     topic: "ztracení",
+    image: "images/social-stories/s11.webp",
+    imageAlt: { cs: "Sam a dítě stojí v parku, dospělý k němu přichází", sk: "Sam a dieťa stojí v parku, dospelý k nemu prichádza" },
     defaultVisible: true,
     review: [],
     steps: [
@@ -189,6 +213,8 @@ export const SOCIAL_STORIES: SocialStory[] = [
     id: "S12",
     title: "Co dělá policista na přechodu",
     topic: "policie a doprava",
+    image: "images/social-stories/s12.webp",
+    imageAlt: { cs: "Sam a dítě čekají na přechodu, policista zastavuje auta", sk: "Sam a dieťa čakajú na priechode, policajt zastavuje autá" },
     defaultVisible: false,
     review: [],
     steps: [
@@ -205,6 +231,8 @@ export const SOCIAL_STORIES: SocialStory[] = [
     id: "S13",
     title: "Jak vypadá hasičská stanice",
     topic: "hasiči",
+    image: "images/social-stories/s13.webp",
+    imageAlt: { cs: "Sam a dítě si prohlížejí hasičské auto na stanici", sk: "Sam a dieťa si prezerajú hasičské auto na stanici" },
     defaultVisible: true,
     review: ["fire"],
     steps: [
@@ -221,6 +249,8 @@ export const SOCIAL_STORIES: SocialStory[] = [
     id: "S14",
     title: "Co se stane při požárním cvičení ve škole",
     topic: "škola a požár",
+    image: "images/social-stories/s14.webp",
+    imageAlt: { cs: "Sam a děti jdou klidně v řadě chodbou školy ven", sk: "Sam a deti idú pokojne v rade chodbou školy von" },
     defaultVisible: true,
     review: ["fire"],
     steps: [
@@ -237,6 +267,8 @@ export const SOCIAL_STORIES: SocialStory[] = [
     id: "S15",
     title: "Co se stane, když přijede policie domů",
     topic: "policie",
+    image: "images/social-stories/s15.webp",
+    imageAlt: { cs: "Sam, dítě a dospělý mluví s policistou u dveří domova", sk: "Sam, dieťa a dospelý hovoria s policajtom pri dverách domova" },
     defaultVisible: false,
     review: [],
     steps: [
@@ -253,6 +285,8 @@ export const SOCIAL_STORIES: SocialStory[] = [
     id: "S16",
     title: "Jak probíhá očkování",
     topic: "lékař",
+    image: "images/social-stories/s16.webp",
+    imageAlt: { cs: "Sam a sestřička lepí dítěti náplast na paži po očkování", sk: "Sam a sestrička lepí dieťaťu náplasť na rameno po očkovaní" },
     defaultVisible: false,
     review: ["health"],
     steps: [
@@ -269,6 +303,8 @@ export const SOCIAL_STORIES: SocialStory[] = [
     id: "S17",
     title: "Co se stane na pohotovosti",
     topic: "pohotovost",
+    image: "images/social-stories/s17.webp",
+    imageAlt: { cs: "Sam a dítě s dospělým čekají v čekárně pohotovosti", sk: "Sam a dieťa s dospelým čakajú v čakárni pohotovosti" },
     defaultVisible: false,
     review: ["health"],
     steps: [
@@ -285,6 +321,8 @@ export const SOCIAL_STORIES: SocialStory[] = [
     id: "S18",
     title: "Co dělá operátor na lince 112",
     topic: "volání pomoci",
+    image: "images/social-stories/s18.webp",
+    imageAlt: { cs: "Sam a operátor se sluchátky u obrazovek na lince pomoci", sk: "Sam a operátor so slúchadlami pri obrazovkách na linke pomoci" },
     defaultVisible: true,
     review: [],
     steps: [
@@ -301,6 +339,8 @@ export const SOCIAL_STORIES: SocialStory[] = [
     id: "S19",
     title: "Jak vypadá den v nemocnici",
     topic: "nemocnice",
+    image: "images/social-stories/s19.webp",
+    imageAlt: { cs: "Sam a dítě v nemocničním lůžku čte knihu, sestřička nese jídlo", sk: "Sam a dieťa v nemocničnej posteli číta knihu, sestrička nesie jedlo" },
     defaultVisible: false,
     review: ["health"],
     steps: [
@@ -317,6 +357,8 @@ export const SOCIAL_STORIES: SocialStory[] = [
     id: "S20",
     title: "Co se stane, když tě odveze vrtulník",
     topic: "záchranná služba",
+    image: "images/social-stories/s20.webp",
+    imageAlt: { cs: "Sam a dítě s dospělým jdou k záchranářskému vrtulníku na louce", sk: "Sam a dieťa s dospelým idú k záchranárskemu vrtuľníku na lúke" },
     defaultVisible: false,
     review: ["health"],
     steps: [
@@ -333,6 +375,8 @@ export const SOCIAL_STORIES: SocialStory[] = [
     id: "S21",
     title: "Co dělá hasič při záchraně zvířete",
     topic: "hasiči",
+    image: "images/social-stories/s21.webp",
+    imageAlt: { cs: "Sam a hasič na žebříku zachraňuje kočku ze stromu", sk: "Sam a hasič na rebríku zachraňuje mačku zo stromu" },
     defaultVisible: false,
     review: ["fire"],
     steps: [
@@ -349,6 +393,8 @@ export const SOCIAL_STORIES: SocialStory[] = [
     id: "S22",
     title: "Jak probíhá evakuace školy",
     topic: "škola a bezpečnost",
+    image: "images/social-stories/s22.webp",
+    imageAlt: { cs: "Sam a děti stojí s učitelem na hřišti před školou", sk: "Sam a deti stoja s učiteľom na ihrisku pred školou" },
     defaultVisible: true,
     review: ["fire"],
     steps: [
@@ -365,6 +411,8 @@ export const SOCIAL_STORIES: SocialStory[] = [
     id: "S23",
     title: "Co se stane, když zavoláš 150",
     topic: "volání pomoci",
+    image: "images/social-stories/s23.webp",
+    imageAlt: { cs: "Sam a dítě telefonuje u okna, venku stojí hasičské auto", sk: "Sam a dieťa telefonuje pri okne, vonku stojí hasičské auto" },
     defaultVisible: false,
     review: ["fire"],
     steps: [
@@ -381,6 +429,8 @@ export const SOCIAL_STORIES: SocialStory[] = [
     id: "S24",
     title: "Co se stane, když zavoláš 158",
     topic: "volání pomoci",
+    image: "images/social-stories/s24.webp",
+    imageAlt: { cs: "Sam a dítě telefonuje u okna, venku stojí policejní auto", sk: "Sam a dieťa telefonuje pri okne, vonku stojí policajné auto" },
     defaultVisible: true,
     review: [],
     steps: [
@@ -397,6 +447,8 @@ export const SOCIAL_STORIES: SocialStory[] = [
     id: "S25",
     title: "Jak vypadá sanitka zevnitř",
     topic: "záchranná služba",
+    image: "images/social-stories/s25.webp",
+    imageAlt: { cs: "Sam a dítě se dívá do otevřené sanitky na lehátko", sk: "Sam a dieťa sa díva do otvorenej sanitky na lehátko" },
     defaultVisible: false,
     review: ["health"],
     steps: [
@@ -413,6 +465,8 @@ export const SOCIAL_STORIES: SocialStory[] = [
     id: "S26",
     title: "Co dělá lékař na pohotovosti",
     topic: "pohotovost",
+    image: "images/social-stories/s26.webp",
+    imageAlt: { cs: "Sam a lékař vyšetřuje dítě na lehátku na pohotovosti", sk: "Sam a lekár vyšetruje dieťa na lehátku na pohotovosti" },
     defaultVisible: false,
     review: ["health"],
     steps: [
@@ -429,6 +483,8 @@ export const SOCIAL_STORIES: SocialStory[] = [
     id: "S27",
     title: "Jak probíhá rentgen",
     topic: "vyšetření",
+    image: "images/social-stories/s27.webp",
+    imageAlt: { cs: "Sam a dítě u rentgenu, na obrazovce je snímek ruky", sk: "Sam a dieťa pri röntgene, na obrazovke je snímka ruky" },
     defaultVisible: false,
     review: ["health"],
     steps: [
@@ -445,6 +501,8 @@ export const SOCIAL_STORIES: SocialStory[] = [
     id: "S28",
     title: "Co se stane při bouřce ve škole",
     topic: "škola a počasí",
+    image: "images/social-stories/s28.webp",
+    imageAlt: { cs: "Sam a děti ve třídě poslouchají učitele, venku prší a bouří", sk: "Sam a deti v triede počúvajú učiteľa, vonku prší a búri" },
     defaultVisible: false,
     review: [],
     steps: [
@@ -461,6 +519,8 @@ export const SOCIAL_STORIES: SocialStory[] = [
     id: "S29",
     title: "Jak probíhá návštěva u zubaře",
     topic: "lékař",
+    image: "images/social-stories/s29.webp",
+    imageAlt: { cs: "Sam a dítě v zubařském křesle, zubař se dívá do pusy", sk: "Sam a dieťa v zubárskom kresle, zubár sa díva do úst" },
     defaultVisible: false,
     review: ["health"],
     steps: [
@@ -477,6 +537,8 @@ export const SOCIAL_STORIES: SocialStory[] = [
     id: "S30",
     title: "Co se stane, když se někdo zraní na hřišti a přijede sanitka",
     topic: "hřiště a záchranná služba",
+    image: "images/social-stories/s30.webp",
+    imageAlt: { cs: "Sam a záchranář u dítěte s náplastí na koleni na hřišti", sk: "Sam a záchranár pri dieťati s náplasťou na kolene na ihrisku" },
     defaultVisible: false,
     review: ["health"],
     steps: [
