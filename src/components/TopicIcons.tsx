@@ -1,23 +1,12 @@
 /**
- * Ikony naučných modulů a vzdělávacích světů (1.20.0) — vlastní
+ * Ikony naučných modulů (1.20.0; WorldIcon odstraněn 14. 12. 2026 jako mrtvý kód) — vlastní
  * duotónové SVG v jednotném stylu Sama místo emoji/glyfů z dat.
  * Každá ikona odpovídá funkci: telefon = první věta, dům =
  * bezpečný domov, srdce = emoce a hranice, tvary = počítání,
  * slunce = roční období, hodiny = čas a denní plán.
  * Ikona je vždy doplněk k textu (aria-hidden).
  */
-import {
-  IconBook,
-  IconBulb,
-  IconChat,
-  IconHealth,
-  IconHome,
-  IconLeaf,
-  IconMobile,
-  IconPalette,
-  IconPhone,
-  IconShield,
-} from "./MenuIcons";
+import { IconBook, IconHome, IconPhone } from "./MenuIcons";
 
 function heart(size: number) {
   return (
@@ -122,26 +111,3 @@ export function ModuleIcon({ id, size = 30 }: { id: string; size?: number }) {
   }
 }
 
-/** Ikona vzdělávacího světa podle jeho id. */
-export function WorldIcon({ id, size = 30 }: { id: string; size?: number }) {
-  switch (id) {
-    case "bezpecnost-a-pomoc":
-      return <IconShield size={size} />;
-    case "komunikace-a-porozumeni":
-      return <IconChat size={size} />;
-    case "emoce-vztahy-a-hranice":
-      return heart(size);
-    case "domov-a-samostatnost":
-      return <IconHome size={size} />;
-    case "venku-doprava-a-priroda":
-      return <IconLeaf size={size} />;
-    case "poznani":
-      return <IconBulb size={size} />;
-    case "digitalni-svet-a-media":
-      return <IconMobile size={size} />;
-    case "tvoreni-pohyb-a-zdravi":
-      return <IconHealth size={size} />;
-    default:
-      return <IconPalette size={size} />;
-  }
-}
