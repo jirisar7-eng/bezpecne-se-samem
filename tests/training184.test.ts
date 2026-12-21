@@ -22,17 +22,17 @@ test("1.18.4 trénink: kvíz ani odznaky nejsou ve Více", () => {
   const more = read("src/components/MoreScreen.tsx");
   assert.ok(!more.includes("Nauč se svou adresu"), "kvíz adresy je na Domově, ne ve Více");
   assert.ok(!more.includes("Moje odznaky"), "Více: „Moje odznaky“ tu pořád jsou");
-  assert.ok(more.includes("Adresa a tahák"), "Více: chybí Adresa a tahák (UX 1.18.23, název jako cílová stránka)");
+  assert.ok(!more.includes('title: "Adresa a tahák"'), "Více: Adresa a tahák patří jen do Nastavení (duplicity 14. 12. 2026)");
   assert.ok(more.includes("onBadges"), "Více: chybí přesunutý pokrok");
   // Ve Více zůstaly věci pro rodiče.
-  for (const item of ["AI dispečer", "Přehled pokroku"]) {
+  for (const item of ["Přehled pokroku"]) {
     assert.ok(more.includes(item), `Více: chybí rodičovská položka „${item}“`);
   }
   // Stažení APK a podpora jsou jen na prezentačním webu (1.18.8).
   assert.ok(!more.includes("Stáhnout aplikaci (APK)"), "Více: stažení APK tu pořád je");
   assert.ok(!more.includes("Podpořit vývoj"), "Více: podpora vývoje tu pořád je");
   assert.ok(!more.includes("onDownloadApk"), "Více: onDownloadApk tu pořád je");
-  assert.ok(!more.includes("onSupport"), "Více: onSupport tu pořád je");
+  assert.ok(more.includes("onSupport"), "Více: chybí Podpora (přesunuta z Nastavení, duplicity 14. 12. 2026)");
   if (more.includes("onCustom")) {
     assert.ok(more.includes("Vlastní situace"), "Více: chybí vlastní situace (celá sekce je za PINem pro rodiče, P2 návrh)");
   }
@@ -61,7 +61,7 @@ test("1.18.4 trénink: otevření kvízu a odznaků nevyžaduje PIN", () => {
     app.includes('onBadges={() => setScreen({ name: "badges" })}'),
     "App: odznaky z Profilů/Domova nejdou přímo (bez goParent/PINu)",
   );
-  assert.ok(app.includes('onAddress={() => goParent({ name: "settings", section: "address" })}'), "App: adresa z Více přes PIN (P2)");
+  assert.ok(app.includes("parentUnlocked={isSessionUnlocked()}"), "App: citlivé kategorie nastavení za PINem");
   assert.ok(!app.includes('onBadges={() => goParent'), "App: odznaky pořád vedou přes PIN");
   // Spodní navigace: adresa ani odznaky už nejsou pod „Více" ani pod „Profily".
   assert.ok(!app.includes('screen.name === "address" ||'), "App: adresa je pořád v navTab pod Více");
