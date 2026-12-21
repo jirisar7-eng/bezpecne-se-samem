@@ -140,7 +140,7 @@ export default function HelpStart({ onShowIntro, onShowGuide }: Props) {
         </li>
       </ul>
       <p>
-        Android aplikace (APK) 1.20.3 je připravená jako beta/testovací verze — stejná aplikace jako web a PWA. Stará APK 1.18.7 je kvůli známým vážným vadám stažená a nepoužívejte ji.
+        Android aplikace (APK) 1.20.7 je připravená jako beta/testovací verze — stejná aplikace jako web a PWA. Stará APK 1.18.7 je kvůli známým vážným vadám stažená a nepoužívejte ji.
       </p>
       <p>
         Volba se zapamatuje: když jste si vybrali učení na webu, při
