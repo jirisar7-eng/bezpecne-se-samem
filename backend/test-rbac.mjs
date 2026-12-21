@@ -41,7 +41,7 @@ const bearer = (token) => ({ authorization: `Bearer ${token}` });
 async function register(email) {
   return req("/api/auth/register", {
     method: "POST",
-    body: JSON.stringify({ email, password: "heslo12345", termsAccepted: true, termsVersion: "podminky-2026-12-14" }),
+    body: JSON.stringify({ email, password: "heslo12345", termsAccepted: true, termsVersion: "podminky-2026-12-15" }),
   });
 }
 
@@ -59,7 +59,7 @@ function markVerified(email) {
 async function login(email) {
   return req("/api/auth/login", {
     method: "POST",
-    body: JSON.stringify({ email, password: "heslo12345", termsAccepted: true, termsVersion: "podminky-2026-12-14" }),
+    body: JSON.stringify({ email, password: "heslo12345", termsAccepted: true, termsVersion: "podminky-2026-12-15" }),
   });
 }
 

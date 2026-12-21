@@ -56,6 +56,9 @@ test("aktualizace APK jen při vyšším versionCode, adrese /download a SHA-256
     apkUrl: APK_DOWNLOAD_URL,
     sha256: SHA,
     sizeBytes: 123456,
+    waveId: null,
+    releaseNotes: { cs: [], sk: [] },
+    minSupportedVersionCode: null,
   });
   // Metadata vnořená v apk (z nasazeného souboru) platí taky.
   assert.equal(
@@ -91,14 +94,14 @@ test("stažení aktualizace jde v APK přes nativní bridge s hashem", () => {
     },
     userAgent: UA,
   };
-  const update = { version: "1.21.0", versionCode: 12100, apkUrl: APK_DOWNLOAD_URL, sha256: SHA, sizeBytes: null };
+  const update = { version: "1.21.0", versionCode: 12100, apkUrl: APK_DOWNLOAD_URL, sha256: SHA, sizeBytes: null, waveId: null, releaseNotes: { cs: [], sk: [] }, minSupportedVersionCode: null };
   assert.equal(downloadAndInstallApkUpdate(update, "sk", env), true);
   assert.deepEqual(calls, [[APK_DOWNLOAD_URL, SHA, 12100, "sk"]]);
   // Mimo APK se nativní instalace nespustí.
   assert.equal(downloadAndInstallApkUpdate(update, "cs", { bridge: null, userAgent: UA }), false);
 });
 
-test("checkApkUpdate čte serverové /api/version, chyba = žádná nabídka", async () => {
+test("checkApkUpdate čte nejdřív společná metadata, pak legacy /api/version", async () => {
   const urls: string[] = [];
   const fetchOk = (async (url: string) => {
     urls.push(String(url));
@@ -109,7 +112,20 @@ test("checkApkUpdate čte serverové /api/version, chyba = žádná nabídka", a
   }) as unknown as typeof fetch;
   const update = await checkApkUpdate(fetchOk, "", 12004);
   assert.equal(update?.versionCode, 12100);
-  assert.deepEqual(urls, ["/api/version"]);
+  // Legacy odpověď z /api/version projde i z adresy metadat;
+  // bez metadat (404) se zkusí /api/version jako fallback.
+  assert.deepEqual(urls, ["https://soubory.tatovacesta.cz/bezpecne-se-samem/metadata.json"]);
+  const urls404: string[] = [];
+  const fetch404 = (async (url: string) => {
+    urls404.push(String(url));
+    if (String(url).includes("metadata.json")) return { ok: false, status: 404, json: async () => ({}) };
+    return { ok: true, json: async () => ({ version: "1.21.0", versionCode: 12100, apkUrl: APK_DOWNLOAD_URL, apkSha256: SHA }) };
+  }) as unknown as typeof fetch;
+  assert.equal((await checkApkUpdate(fetch404, "", 12004))?.versionCode, 12100);
+  assert.deepEqual(urls404, [
+    "https://soubory.tatovacesta.cz/bezpecne-se-samem/metadata.json",
+    "/api/version",
+  ]);
   const fetchFail = (async () => { throw new Error("offline"); }) as unknown as typeof fetch;
   assert.equal(await checkApkUpdate(fetchFail, "", 12004), null);
 });
@@ -155,4 +171,31 @@ test("hlasový vstup je v APK vypnutý i kdyby WebView STT nabízelo", () => {
     g.window = prevWindow;
     Object.defineProperty(g, "navigator", { value: prevNavigator, configurable: true });
   }
+});
+
+test("Synthesis Updater 1.20.7: společný kontrakt vč. waveId a poznámek CZ/SK", () => {
+  const metadata = {
+    productId: "bezpecne-se-samem",
+    versionName: "1.20.7",
+    versionCode: 12011,
+    apkUrl: "https://soubory.tatovacesta.cz/bezpecne-se-samem/bezpecne-se-samem-1.20.7.apk",
+    sha256: SHA,
+    sizeBytes: 10485760,
+    waveId: "SYN-VLNA-2026-12-01",
+    releaseNotes: { cs: ["Aktualizace za PINem"], sk: ["Aktualizácia za PINom"] },
+    minSupportedVersionCode: 12000,
+  };
+  const update = parseApkUpdate(metadata, 12010);
+  assert.equal(update?.version, "1.20.7");
+  assert.equal(update?.waveId, "SYN-VLNA-2026-12-01");
+  assert.deepEqual(update?.releaseNotes.sk, ["Aktualizácia za PINom"]);
+  assert.equal(update?.minSupportedVersionCode, 12000);
+  // Cizí produkt, nesedící verze v adrese a cizí server se odmítnou.
+  assert.equal(parseApkUpdate({ ...metadata, productId: "samovy-minihry" }, 12010), null);
+  assert.equal(parseApkUpdate({ ...metadata,
+    apkUrl: "https://soubory.tatovacesta.cz/bezpecne-se-samem/bezpecne-se-samem-1.20.6.apk" }, 12010), null);
+  assert.equal(parseApkUpdate({ ...metadata,
+    apkUrl: "https://example.cz/bezpecne-se-samem-1.20.7.apk" }, 12010), null);
+  // Špatná waveId se zahodí, aktualizace dál platí bez označení vlny.
+  assert.equal(parseApkUpdate({ ...metadata, waveId: "vlna" }, 12010)?.waveId, null);
 });

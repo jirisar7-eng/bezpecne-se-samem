@@ -132,7 +132,7 @@ export const CIZINEC: Scenario = {
   id: "cizinec",
   seq: 6,
   icon: "🚪",
-  illustration: "illustrations/stranger.svg",
+  illustration: "images/spot/scenar-cizinec.webp",
   safetyBefore: "Neotvírej cizím lidem. Zůstaň v bytě.",
   safetyAfter: "Neotvírej nikomu, koho neznáš, a nech telefon zapnutý.",
   category: "bezpecnost",

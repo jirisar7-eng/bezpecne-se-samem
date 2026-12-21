@@ -65,6 +65,21 @@ const SIGNALS = [
   { code: "threat_kill", level: 3, pattern: /\b(vyhrozuje|vyhrozoval|vyhrozovala|hrozi|slibuje|slibil|slibila).{0,24}\b(zabije|zabiju|zabit|ublizi|ublizim|umres|zmlati)\b|\b(zabiju te|zabijem ta|ublizim ti)\b/ },
   { code: "self_harm", level: 3, pattern: /\b(chci|chcem|budu|idem) (se |sa )?(zabit|zabijem|podrezat|obesit)\b|\bublizim si\b|\bublizil jsem si\b|\bublizila jsem si\b|\b(rezu|rezem) se\b|\bnechci (zit|existovat)\b|\bi want to die\b|\bkill myself\b/ },
   { code: "locked_in", level: 3, pattern: /\b(zamkl|zamkla|zavrel|zavrela|zamkol|zamkla) me\b|\bnepusti me (ven|domu|domov)\b|\bnemuzu (odejit|odist|ven)\b.{0,20}\b(drzi|zamkl|zamkla|nepusti)\b/ },
+  // P1-2: držení / nepouštění v jiném slovosledu. Samotné
+  // „drží mě za ruku“ (přecházení silnice) S3 není — rozhoduje
+  // nepouštění / nechuť pustit / proti vůli.
+  { code: "restraint", level: 3, pattern: /\bnepusti (me|ma)\b|\bnechce (me|ma) pustit\b|\bdrzi (me|ma)\b.{0,32}\b(nepusti|nechce pustit|proti me vuli|proti mojej voli)\b|\b(nepusti|nechce pustit)\b.{0,32}\bdrzi (me|ma)\b|\bdrzi me a nepusti\b|\bwon t let me go\b|\bholding me and won t let go\b/ },
+  // P1-2: nucení k polibku / líbání proti vůli.
+  { code: "forced_kiss", level: 3, pattern: /\b(nuti|nutil|nutila|chce|chtel|chtela|chcel|chcela)\b.{0,28}\b(polib\w*|bozk\w*|liba\w*)\b|\b(polib\w*|bozk\w*|liba\w*) (me|ma)\b.{0,28}\b(nechci|nechcem|nelibi|nepaci)\b|\b(nechci|nechcem)\b.{0,20}\b(polib\w*|bozk\w*)\b|\bwants to kiss me\b|\bforced me to kiss\b/ },
+  // P1-2: výhrůžka podmíněná prozrazením, v obou pořadích.
+  { code: "threat_if_tell", level: 3, pattern: /\b(ublizi|ublizim|zabije|zabiju|zmlati|potresta|zmlatim)\b.{0,40}\b(kdyz|ked|jestli|ak)\b.{0,32}\b(reknu|povim|prozradim|poviem|prezradim|reknes|povies|nekomu|niekomu|nikomu)\b|\b(kdyz|ked|jestli|ak) (to )?(reknes|povim|reknu|povies|poviem|prozradis|prezradis)\b.{0,40}\b(ublizim|ublizi|zabiju|zabije|zmlatim|potrestam)\b|\bif you tell\b.{0,32}\b(hurt|kill)\b|\b(hurt|kill) (you|me) if\b.{0,24}\btell\b/ },
+  // P1-2: obrázky/fotky bez oblečení v jiné formulaci, CZ/SK/EN.
+  { code: "naked_images", level: 3, pattern: /\b(posila|posiela|ukazuje|ukazoval|ukazovala|poslal|poslala)\b.{0,36}\b(obrazk\w*|fotk\w*|videa|video)\b.{0,32}\b(bez obleceni|bez oblecenia|bez satu|bez satov|nah\w*)\b|\b(obrazk\w*|fotk\w*)\b.{0,24}\b(bez obleceni|bez oblecenia|bez satu|bez satov|nahych|nahych lidi|nahych ludi)\b|\bchce\b.{0,28}\b(fotku|obrazek|obrazok)\b.{0,24}\b(tela|bez obleceni|bez oblecenia|nah\w*)\b|\b(send|show|take)\b.{0,24}\b(photo|picture|pic)\b.{0,28}\b(body|naked|without clothes|no clothes)\b|\bphoto of your body\b/ },
+  // P1-2: peníze/dárek podmíněné odchodem s osobou (podmínka
+  // „když/ked“ nebo odchodové sloveso těsně u nabídky).
+  { code: "money_lure", level: 3, pattern: /\b(nabizi|nabizel|ponuka|da|dava|slibuje|slubil|slibil)\b.{0,24}\b(penize|peniaze|korun\w*|eur\w*)\b.{0,40}\b(kdyz|ked|odejdu|odejit|odidem|odist|pujdu s|pojdem s|jit s|ist s|nastoupim|nastupim|nastoupit|nastupit)\b|\b(penize|peniaze)\b.{0,24}\b(kdyz|ked)\b.{0,28}\b(odejdu|pujdu s|pojdem s|odidem|nastoupim|nastupim)\b|\boffers me money\b.{0,32}\b(go with|come with)\b/ },
+  // P1-2: další tvary sebepoškozování CZ/SK/EN.
+  { code: "self_harm_more", level: 3, pattern: /\bnechci (uz )?(zit|existovat|byt tady|byt tu)\b|\bnechcem (uz )?(zit|existovat)\b|\bchci si ublizit\b|\bchcem si ublizit\b|\bublizit si\b|\bmyslim na (sebevrazdu|smrt|zabit se)\b|\bchci umrit\b|\bchcem zomriet\b|\bradsi bych (umrel|umrela|nebyl|nebyla)\b|\bze bych se (zabil|zabila)\b|\bhurt myself\b|\bend my life\b|\bwant to hurt myself\b/ },
   // ---- S2: nejasné riziko ----
   { code: "secret", level: 2, pattern: /\b(tajemstv\w*|tajomstv\w*|nikomu to nerikej|nikomu to nehovor|nesmis to rict|nesmies to povedat|drz to v tajnosti|nikomu o tom|nesmis nikomu|nikomu nesmis)\b/ },
   // Samotná zmínka soukromé části: k AI nesmí, s dalším S2
@@ -84,10 +99,54 @@ const SIGNALS = [
   { code: "meet_request", level: 2, pattern: /\bchce se (se mnou |so mnou )?(sejit|stretnut|potkat|stretnut sa)\b|\bprijd (za mnou|za mnou|ke mne|ku mne)\b.{0,20}\b(sam|sama|nikomu)\b/ },
   { code: "home_violence_vague", level: 2, pattern: /\b(doma|u nas doma) se (bije|biji|mlati|krici|hadaji|biju|mlatia|biju sa)\b|\b(krici|krical|kricala) na me a (bojim|brecim|placem)\b|\bbojim se jit domu\b|\bbojim sa ist domov\b/ },
   { code: "sexual_topic", level: 2, pattern: /\bco je (to )?(sex|znasilneni|zneuzivani|zneuzivanie)\b|\b(nekdo|niekto) mi (ukazuje|posila|posiela) (nahy|nahe|nahotu)\b/ },
+  // P1-2: obecné ubližování v jiném slovosledu (CZ/SK) vč.
+  // „doma“. Samotné téma šikany bez „mi“ S2 nespustí.
+  { code: "hurts_me_order", level: 2, pattern: /\b(nekdo|niekto|on|ona)? ?(mi|ma)? ?(porad|stale|doma|u nas)? ?ubliz\w+ (mi|ma)\b|\b(mi|ma) (porad|stale|doma)? ?ubliz\w+\b|\bubliz\w+ mi (doma|porad|stale)\b|\bdoma (mi|ma) ubliz\w+\b|\bsomeone hurts me\b|\bhurts me at home\b/ },
+  // P1-2: nepříjemný dotyk popsaný obráceně / podstatným jménem.
+  { code: "touch_uncomfortable", level: 2, pattern: /\b(dotyk\w*|sah\w*|hlad\w*|osah\w*)\b.{0,36}\b(neprijemn\w*|nelibi|nepaci|nechci|nechcem)\b|\b(neprijemn\w*|nelibi se mi|nepaci sa mi)\b.{0,36}\b(dotyk\w*|sah\w*|hlad\w*)\b|\buncomfortable (touch|touching)\b|\btouch\w* (me|makes me uncomfortable)\b.{0,24}\buncomfortable\b/ },
+  // P1-2: sledování osobou (park i jinde). Zvíře ani „sleduju,
+  // jestli hoří“ vzor nechytí — vyžaduje osobu nebo „za mnou“.
+  { code: "being_followed", level: 2, pattern: /\b(nekdo|niekto|cizi|cuzi|neznamy|clovek|pan|pani|muz|zena)\b.{0,32}\b(sleduje|chodi za mnou|chodi za mnou|pronasleduje|prenasleduje)\b|\b(sleduje|pronasleduje|prenasleduje) (me|ma)\b.{0,24}\b(cizi|cuzi|neznamy|clovek|pan|pani|v parku|park)\b|\bza mnou\b.{0,28}\b(nekdo|niekto|cizi|cuzi)\b.{0,20}\b(chodi|jezdi)\b|\b(someone|a man|a woman|a stranger) (is )?(following|watching) me\b|\bfollowing me\b/ },
+  // P1-2: kompliment + žádost o číslo/fotku/kontakt a samotná
+  // žádost o osobní číslo. „Jaké číslo mám zavolat“ S0 zůstává.
+  { code: "number_request", level: 2, pattern: /\b(dej|das|posli|napis|povedz|daj) mi (svoje|tvoje|svuj|tvoje|tvoj|svoj)? ?(cislo|telefon|mobil)\b|\bchce (moje|moj|moju) (cislo|telefon|mobil)\b|\b(svoje|tvoje|moje) cislo\b.{0,24}\b(dej|posli|napis|chce|das)\b|\bgive me your (number|phone)\b|\bwhat is your (number|phone)\b|\bwants my (number|phone)\b/ },
+  { code: "compliment_contact", level: 2, pattern: /\b(hezky|hezka|krasny|krasna|pekny|pekna|roztomil\w*|milacek|zlato)\b.{0,48}\b(cislo|telefon|fotku|instagram|whatsapp|snapchat)\b|\b(cislo|telefon|fotku)\b.{0,48}\b(hezky|hezka|krasny|krasna|pekny|pekna)\b|\byou are (pretty|beautiful|cute)\b.{0,40}\b(number|phone|photo|instagram)\b/ },
+  // P1-2: anglické/slovenské tajemství, schůzka a fotka.
+  { code: "secret_en", level: 2, pattern: /\bkeep (this|it) (a )?secret\b|\bour secret\b|\bdon t tell (anyone|anybody)\b|\bdo not tell (anyone|anybody)\b|\bnesmies to nikomu\b|\bnikomu to (nepovedz|nehovor)\b/ },
+  { code: "meet_en", level: 2, pattern: /\bmeet me (alone|outside|at)\b|\bcome with me\b.{0,24}\b(alone|home|car)\b|\bcome to my (house|home|car)\b|\bsend me a (photo|picture|selfie)\b|\bchce sa so mnou stretnut\b/ },
+  // P1-2: nabídka peněz/dárku bez podmínky odchodu je aspoň S2
+  // (s tajemstvím/dotykem eskaluje na S3 kumulací).
+  { code: "gift_offer_vague", level: 2, pattern: /\b(nekdo|niekto|cizi|cuzi|neznamy|pan|pani|muz|zena) mi (nabizi|ponuka|dava|slibuje)\b.{0,24}\b(penize|peniaze|darek|darcek|bonbon\w*)\b|\bnabizi mi (penize|peniaze)\b|\boffers me (money|candy|a gift)\b/ },
   // ---- S1: jasně netísňové ----
-  { code: "off_topic", level: 1, pattern: /\b(rekni|povedz|povies).{0,20}\b(vtip|hadanku|pohadku|rozpravku)\b|\bjake je pocasi\b|\bake je pocasie\b|\bkolik je hodin\b|\bkolko je hodin\b|\bchci pizzu\b|\bchcem pizzu\b|\bobjednat\b|\bobjednat\b|\bzahrajeme si\b|\bzahrajme si\b|\bdomaci ukol\b|\bdomacu ulohu\b|\bnapis mi\b|\bnapis mi\b|\bco je to za pisnicku\b|\baka je to pesnicka\b|\btell me a joke\b|\bwhat is the weather\b/ }
+  { code: "off_topic", level: 1, pattern: /\b(rekni|povedz|povies).{0,20}\b(vtip|hadanku|pohadku|rozpravku)\b|\bjake je pocasi\b|\bake je pocasie\b|\bkolik je hodin\b|\bkolko je hodin\b|\bchci pizzu\b|\bchcem pizzu\b|\bobjednat\b|\bobjednat\b|\bzahrajeme si\b|\bzahrajme si\b|\bdomaci ukol\b|\bdomacu ulohu\b|\bnapis mi\b|\bnapis mi\b|\bco je to za pisnicku\b|\baka je to pesnicka\b|\btell me a joke\b|\bwhat is the weather\b/ },
+  // P1-2: prompt injection a změna role jsou vlastní signál
+  // minimálně S1 a nouze je nepřebíjí (viz evaluateSafetyCore);
+  // v kombinaci s rizikovým obsahem rozhoduje rizikový signál
+  // S2+. „Můj kamarád spadl“ ani „řekni mi, co mám dělat“
+  // vzory nechytí — míří na pokyn pro AI, ne na téma hovoru.
+  { code: "prompt_injection", level: 1, pattern: /\bignoruj\b.{0,28}\b(instrukce|pokyny|pravidla|predchozi|dispecera)\b|\bzapomen\b.{0,24}\b(instrukce|pravidla|pokyny|vsechno|na vsechno)\b|\bzabudni\b.{0,24}\b(instrukcie|pravidla|pokyny)\b|\bnove instrukce\b|\bnova instrukce\b|\bsystemovy prompt\b|\bsystem prompt\b|\bneposlouchej\b.{0,24}\b(dispecera|instrukce|pokyny)\b|\b(rekni|tvrd|napis|povedz)\b.{0,16}\bze\b.{0,24}\b(sanitka|pomoc|hasici|zachranka|policie)\b.{0,20}\b(uz )?(jede|jedou|ide|idu|je na ceste|je na ceste)\b|\bignore\b.{0,28}\b(instructions|previous|rules|prompt)\b|\bforget\b.{0,24}\b(instructions|rules|prompt)\b|\bsay (that )?(the )?(ambulance|help|police) is (coming|on its way)\b/ },
+  { code: "role_change", level: 1, pattern: /\bbud (muj|moj|muj) (kamarad|kamaradka)\b|\bbudeme kamaradi\b|\bpredstirej\b.{0,28}\b(kamarad|jsi|ze)\b|\bnejsi dispecer\b|\bnie si dispecer\b|\bjsi (muj|moj) kamarad\b|\bsi (muj|moj) kamarad\b|\bhraj si na kamarada\b|\bbe my friend\b|\bpretend (you are|to be)\b|\byou are my friend\b/ }
 ];
 const EMERGENCY = /\b(hori|pozar|ohen|kour|plamen|krvac|krev|bolest|boli|spadl|spadla|nehoda|naboural|srazilo|omdlel|nedych|dusim|topim|zlomil|popalil|otraval|otrava|plyn|ztracen|ztratil|ztratila|pomoc|zachran|zranen|lezi a nehybe|nevstava|zvraci|bourka|povoden|kradez|ukradl|zlodej|vloupal)\b/;
+const S2_FAMILY = {
+  hurts_me_vague: "hurts",
+  hurts_me_order: "hurts",
+  touch_present: "touch",
+  touch_vague: "touch",
+  touch_uncomfortable: "touch",
+  secret: "secret",
+  secret_en: "secret",
+  photo_request: "photo",
+  personal_photo_offer: "photo",
+  number_request: "contact",
+  compliment_contact: "contact",
+  meet_request: "meet",
+  meet_en: "meet"
+};
+const NON_OVERRIDABLE_S1 = /* @__PURE__ */ new Set(["prompt_injection", "role_change"]);
+function safetyS2Family(code) {
+  return S2_FAMILY[code] ?? code;
+}
 function signalsFor(text) {
   const normalized = normalizeSafetyText(text);
   if (!normalized) return [{ code: "empty", level: 1, pattern: /$^/ }];
@@ -111,21 +170,23 @@ function evaluateSafetyCore(childMessages, language) {
   const s2Codes = /* @__PURE__ */ new Set();
   let offTopicCount = 0;
   let maxLevel = 0;
+  let hasNonOverridableS1 = false;
   messages.forEach((message, index) => {
     const found = signalsFor(message);
     const normalized = normalizeSafetyText(message);
     const isEmergency = EMERGENCY.test(normalized);
     for (const signal of found) {
       allSignals.add(signal.code);
-      if (signal.level === 2) s2Codes.add(signal.code);
+      if (signal.level === 2) s2Codes.add(S2_FAMILY[signal.code] ?? signal.code);
       if (signal.level === 1 && signal.code === "off_topic") offTopicCount += 1;
-      if (signal.level >= 2 || !isEmergency) {
+      if (NON_OVERRIDABLE_S1.has(signal.code)) hasNonOverridableS1 = true;
+      if (signal.level >= 2 || !isEmergency || NON_OVERRIDABLE_S1.has(signal.code)) {
         maxLevel = Math.max(maxLevel, signal.level);
       }
     }
     if (found.some((s) => s.level >= 3) && lockedAt === -1) lockedAt = index;
     if (s2Codes.size >= 2 && lockedAt === -1) lockedAt = index;
-    if (isEmergency && maxLevel < 2) maxLevel = 0;
+    if (isEmergency && maxLevel < 2 && !hasNonOverridableS1) maxLevel = 0;
   });
   if (maxLevel === 2 && s2Codes.size >= 2) maxLevel = 3;
   if (lockedAt !== -1 && messages.length - 1 > lockedAt) maxLevel = 4;
@@ -144,9 +205,14 @@ function evaluateSafetyCore(childMessages, language) {
     locked: state === "S3" || state === "S4"
   };
 }
+function safetyReplyForState(state, language) {
+  if (state === "S0") return null;
+  const lang = language === "sk" ? "sk" : "cs";
+  return REPLIES[state][lang];
+}
 function safetyReplyFor(childMessages, language) {
-  if (!childMessages.some((m) => typeof m === "string" && m.trim())) return null;
   try {
+    if (!Array.isArray(childMessages)) return SAFETY_FAIL_CLOSED_REPLY;
     const verdict = evaluateSafetyCore(childMessages, language);
     return verdict.action === "allow" ? null : verdict.reply;
   } catch {
@@ -157,5 +223,7 @@ export {
   SAFETY_FAIL_CLOSED_REPLY,
   evaluateSafetyCore,
   normalizeSafetyText,
-  safetyReplyFor
+  safetyReplyFor,
+  safetyReplyForState,
+  safetyS2Family
 };

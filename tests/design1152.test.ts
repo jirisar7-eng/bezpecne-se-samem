@@ -53,9 +53,9 @@ function contrast(a: string, b: string): number {
 const CATEGORIES: CategoryKey[] = ["pozar", "zdravi", "bezpecnost", "jine"];
 
 test("1.18.6: verze 1.18.6 beta všude, 1.18.5 zůstává v historii", () => {
-  assert.equal(APP_VERSION, "1.20.3");
-  assert.equal(APP_VERSION_LABEL, "1.20.3 beta");
-  assert.ok(CHANGELOG[0].version.startsWith("1.20.3"), "první záznam changelogu není 1.18.6");
+  assert.equal(APP_VERSION, "1.20.10");
+  assert.equal(APP_VERSION_LABEL, "1.20.10 beta");
+  assert.ok(CHANGELOG[0].version.startsWith("1.20.10"), "první záznam changelogu není 1.18.6");
   assert.ok(CHANGELOG.some((e) => e.version.startsWith("1.18.5")), "changelog nemá záznam 1.18.5 v historii");
   assert.ok(
     CHANGELOG.some(
@@ -81,7 +81,7 @@ test("1.18.6: verze 1.18.6 beta všude, 1.18.5 zůstává v historii", () => {
   );
   assert.ok(CHANGELOG.some((e) => e.version.startsWith("1.15.6")), "changelog nemá záznam 1.15.6");
   const pkg = JSON.parse(read("package.json")) as { version: string };
-  assert.equal(pkg.version, "1.20.3");
+  assert.equal(pkg.version, "1.20.10");
   assert.ok(read("CHANGELOG.md").includes("## 1.18.6 beta"), "CHANGELOG.md nemá 1.18.6 beta");
   assert.ok(read("CHANGELOG.md").includes("## 1.18.5 beta"), "CHANGELOG.md nemá 1.18.5 beta v historii");
   assert.ok(read("CHANGELOG.md").includes("## 1.18.4 beta"), "CHANGELOG.md nemá 1.18.4 beta");

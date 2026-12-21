@@ -289,6 +289,14 @@ function validateProfileInner(value: unknown): ChildProfile {
   if (audience) profile.audience = audience;
   const learningMode = validateLearningMode(p.learningMode);
   if (learningMode) profile.learningMode = learningMode;
+  if (
+    p.ageCategory === "preschool" ||
+    p.ageCategory === "school" ||
+    p.ageCategory === "adult" ||
+    p.ageCategory === "senior"
+  ) {
+    profile.ageCategory = p.ageCategory;
+  }
   if (typeof p.updatedAt === "string") profile.updatedAt = p.updatedAt.slice(0, 64);
   if (typeof p.deletedAt === "string") profile.deletedAt = p.deletedAt.slice(0, 64);
   return profile;

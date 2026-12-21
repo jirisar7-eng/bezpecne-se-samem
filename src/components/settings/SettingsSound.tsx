@@ -5,7 +5,7 @@ import { watchCzechVoiceAvailability } from "../../lib/tts";
 import VolumeSlider from "../VolumeSlider";
 import { setMusicVolume } from "../../lib/music";
 import type { Settings } from "../../types";
-import { IconSound, IconLeaf, IconMic, IconMusic } from "../MenuIcons";
+import { IconSound, IconMic, IconMusic } from "../MenuIcons";
 
 interface Props {
   settings: Settings;
@@ -16,12 +16,12 @@ interface Props {
 /**
  * Nastavení pro rodiče — Zvuk a hovor (1.15.5, dřív sekce v jednom
  * dlouhém nastavení). Právě jedno téma: záchranná brzda, předčítání,
- * klidný režim, hlasové odpovídání a piktogramy.
+ * hlasové odpovídání a piktogramy. Klidný režim je jen
+ * v kategorii Klid a vzhled (QA FAIL 4 — ne duplicitně).
  */
 export default function SettingsSound({ settings, onSave, onBack }: Props) {
   const [rescueButton, setRescueButton] = useState(settings.rescueButton ?? true);
   const [tts, setTts] = useState(settings.tts);
-  const [calmMode, setCalmMode] = useState(settings.calmMode ?? true);
   const [sttEnabled, setSttEnabled] = useState(settings.sttEnabled ?? false);
   const [pictograms, setPictograms] = useState(settings.pictograms ?? true);
   /** Hudba na pozadí (1.18.8) — výchozí vypnutá. */
@@ -38,7 +38,7 @@ export default function SettingsSound({ settings, onSave, onBack }: Props) {
   );
 
   const save = () => {
-    onSave({ ...settings, rescueButton, tts, calmMode, sttEnabled, pictograms, musicEnabled, musicTrack, musicVolume });
+    onSave({ ...settings, rescueButton, tts, sttEnabled, pictograms, musicEnabled, musicTrack, musicVolume });
   };
 
   return (
@@ -86,19 +86,6 @@ export default function SettingsSound({ settings, onSave, onBack }: Props) {
       )}
       <div className="row">
         <button
-          className={`toggle${calmMode ? " on" : ""}`}
-          role="switch"
-          aria-checked={calmMode}
-          aria-label="Klidný režim"
-          onClick={() => setCalmMode((v) => !v)}
-        />
-        <span><IconLeaf size={18} /> Klidný režim</span>
-      </div>
-      <p className="hint-text" style={{ marginTop: 4 }}>
-        Vypne animace, přechody i hudbu. Na hlas dispečera nemá vliv.
-      </p>
-      <div className="row">
-        <button
           className={`toggle${sttEnabled ? " on" : ""}`}
           role="switch"
           aria-checked={sttEnabled}
@@ -140,7 +127,7 @@ export default function SettingsSound({ settings, onSave, onBack }: Props) {
       </div>
       <p className="hint-text" style={{ marginTop: 4 }}>
         Písničky tiše na pozadí; při hovoru a předčítání ztichnou.
-        Klidný režim hudbu vypíná.
+        Klidný režim (Nastavení → Klid a vzhled) hudbu vypíná.
       </p>
       {musicEnabled && (
         <div className="row" role="group" aria-label="Skladba na pozadí">

@@ -246,7 +246,7 @@ export default function HelpAi({ onAiSettings }: Props) {
       </ol>
       <p>
         Aplikace používá model @cf/openai/gpt-oss-20b, při nedostupnosti
-        @cf/meta/llama-3.1-8b-instruct-fp8. Free limity: 10 000 Neuronů
+        @cf/qwen/qwen3.8-27b. Free limity: 10 000 Neuronů
         za den a 300 dotazů za minutu — na malé modely to pro cvičné
         hovory stačí. Když token unikne, smaž ho v dashboardu a vytvoř nový.
       </p>

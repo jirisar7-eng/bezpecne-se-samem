@@ -228,6 +228,10 @@ test("1.18.24 klikací retest: šikana přes odbočky a větev „už ne“ do z
     throw new Error(`odpověď „${text}" se neukázala; obrazovka: ${container.textContent?.slice(0, 400)}`);
   };
 
+  // Začátek hovoru může pod zátěží plné sady trvat déle než 200 ms.
+  for (let i = 0; i < 50 && !container.textContent?.includes("Co se stalo?"); i += 1) {
+    await sleep(200);
+  }
   assert.ok(container.textContent?.includes("Co se stalo?"), "začátek hovoru");
   await clickAnswer("Někdo je na mě zlý a bojím se."); // co → co-vidis
   assert.ok(container.textContent?.includes("Ubližuje ti někdo, nebo ti vyhrožuje?"), "odbočka co-vidis");

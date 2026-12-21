@@ -84,7 +84,7 @@ async function setFlag(key, enabled) {
 let tokenA;
 
 test("migrace z DB verze 5 s daty je idempotentní a data zachová", () => {
-  assert.equal(SCHEMA_VERSION, 6);
+  assert.equal(SCHEMA_VERSION, 17); // šablony odpovědí podpory (ticket_reply_templates)
   const db = new DatabaseSync(":memory:");
   db.exec(`
     PRAGMA user_version = 5;

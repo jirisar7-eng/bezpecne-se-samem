@@ -18,7 +18,7 @@ cestu `/app/`.
   `situace-jine.html` (2) — celkem 23 scénářů, výuka, Linka bezpečí
 - `ai-dispecer.html` — volný hlasový hovor, pojistky, soukromí AI
 - `bezpecnost-a-soukromi.html`, `pro-rodice.html`
-- `stahnout.html` + `instalace-apk.html` — web / PWA / APK 1.20.0 beta
+- `stahnout.html` + `instalace-apk.html` — web / PWA / APK 1.20.6 beta
   (tenký Android obal nad stejnou aplikací, soubor
   `/download/bezpecne-se-samem.apk` z download adresáře serveru mimo dist, metadata na `/download/metadata.json`); stará APK 1.18.7
   je kvůli vážným vadám stažená
@@ -31,8 +31,9 @@ cestu `/app/`.
 - `styles.css`, `script.js` (mobilní menu + kontaktní formulář),
   `images/` (screenshoty instalace APK)
 
-Aktuální webová verze aplikace: **1.19.0 beta** (ověřovat proti
-`version.json` aplikace, ne proti tomuto README).
+Aktuální verze aplikace/APK: **1.20.6 beta** (versionCode 12009;
+ověřovat proti `version.json` aplikace, ne proti tomuto README).
+Stav k 16. 12. 2026: **produkce** backend/web 1.20.7, Synthesis Control 1.20.8, aplikace/APK 1.20.4/12008. **Lokálně připravené a nenasazené** (etapy 1–7 a dnešní funkce, ke schválení): backend 1.20.9, Control 1.20.10, web 1.20.10, aplikace/APK 1.20.6/12009. Verdikt pro veřejnou betu **BLOCKED**; `freeCall` a `safetyExit` zůstávají vypnuté.
 Zdravotnický obsah čeká na odbornou revizi a není prezentován
 jako schválený. Žádné klíče ani secrets web neobsahuje.
 

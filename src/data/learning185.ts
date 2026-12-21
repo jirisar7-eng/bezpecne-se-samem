@@ -105,6 +105,10 @@ export interface SocialStory {
   id: string;
   title: string;
   topic: string;
+  /** Obsahový obrázek příběhu se Samem v public/ (bez úvodního lomítka), skládá se přes assetUrl. */
+  image: string;
+  /** Popis obrázku pro čtečky, česky i slovensky. */
+  imageAlt: { cs: string; sk: string };
   steps: string[];
   defaultVisible: boolean;
   review: ReviewKind[];

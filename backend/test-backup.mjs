@@ -33,7 +33,7 @@ import { fileURLToPath } from "node:url";
 const here = dirname(fileURLToPath(import.meta.url));
 const SCRIPT = join(here, "scripts", "backup.mjs");
 
-function makeDb(path, { events = 1, userVersion = 5, wal = false } = {}) {
+function makeDb(path, { events = 1, userVersion = 0, wal = false } = {}) {
   const db = new DatabaseSync(path);
   if (wal) db.exec("PRAGMA journal_mode = WAL");
   db.exec(`
@@ -304,7 +304,7 @@ test("záloha z WAL databáze obsahuje i necheckpointované transakce", () =>
       CREATE TABLE feedback (id INTEGER PRIMARY KEY, text TEXT NOT NULL,
         contact TEXT, publish_consent INTEGER NOT NULL,
         status TEXT NOT NULL DEFAULT 'pending', created_at TEXT NOT NULL DEFAULT 'x');
-      PRAGMA user_version = 5;
+      PRAGMA user_version = 0;
       INSERT INTO events (type, app_version) VALUES ('a', '1'), ('b', '1');
     `);
     // Spojení zůstává otevřené, WAL se necheckpointoval.

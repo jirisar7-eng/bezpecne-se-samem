@@ -135,7 +135,7 @@ export const KRVACENI: Scenario = {
   id: "krvaceni",
   seq: 8,
   icon: "🩸",
-  illustration: "illustrations/bleeding.svg",
+  illustration: "images/scenar-krvaceni.webp",
   safetyBefore: "Nesahej do rány. Přitlač na ni čistý kapesník nebo ručník.",
   safetyAfter: "Nepouštěj kapesník z rány a nech telefon zapnutý. Dispečer může volat zpátky.",
   category: "zdravi",

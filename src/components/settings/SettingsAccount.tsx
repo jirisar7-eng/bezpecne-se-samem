@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import {
   fetchChatgptStatus,
   fetchMe,
+  type VolunteerBadge,
   getApiBase,
   getKnownAccountEmail,
   getSessionToken,
@@ -18,16 +19,19 @@ import SettingsAccountVault from "./account/SettingsAccountVault";
 import SettingsAccountChatgpt from "./account/SettingsAccountChatgpt";
 import SettingsAccountAdmin from "./account/SettingsAccountAdmin";
 import SettingsAccountLicense from "./account/SettingsAccountLicense";
+import SettingsAccountUsage from "./account/SettingsAccountUsage";
 import { IconPerson, IconShield } from "../MenuIcons";
 import {
   FEATURE_DISABLED_MESSAGE,
   cachedFeatureFlags,
   featureDisabledClassName,
-  fetchFeatureFlags,
+  fetchFeatureFlagsState,
   mergeFeatureFlags,
+  mergeFeatureFlagsWithOverride,
   type FeatureFlagKey,
 } from "../../lib/featureFlags";
 import { cachedControlFeatures, fetchControlFeatures } from "../../lib/control";
+import { maybeEnableAdminAutoSync } from "../../lib/sync";
 
 interface Props {
   settings: Settings;
@@ -39,7 +43,7 @@ interface Props {
   onTerms?: () => void;
 }
 
-type AccountSubpage = "login" | "consent" | "sync" | "vault" | "chatgpt" | "license" | "admin";
+type AccountSubpage = "login" | "consent" | "sync" | "vault" | "chatgpt" | "license" | "usage" | "admin";
 
 /**
  * Nastavení pro rodiče — Rodič a účet (1.18.6, dřív sekce
@@ -76,6 +80,7 @@ export default function SettingsAccount({ settings, onSave, onBack, onHelp, onTe
   const [chatgptConnected, setChatgptConnected] = useState(ai?.chatgptConnected ?? false);
   const [chatgptEmail, setChatgptEmail] = useState<string | null>(null);
   const [role, setRole] = useState<"user" | "admin">("user");
+  const [volunteerBadge, setVolunteerBadge] = useState<VolunteerBadge | null>(null);
   const [emailVerified, setEmailVerified] = useState<boolean | null>(null);
   const [sessionPresent, setSessionPresent] = useState(!!getSessionToken());
 
@@ -91,6 +96,7 @@ export default function SettingsAccount({ settings, onSave, onBack, onHelp, onTe
     if (!getSessionToken()) {
       setSessionPresent(false);
       setRole("user");
+      setVolunteerBadge(null);
       setEmailVerified(null);
       return;
     }
@@ -101,6 +107,7 @@ export default function SettingsAccount({ settings, onSave, onBack, onHelp, onTe
     if (me) {
       setAccountEmail(me.email);
       setRole(me.role);
+      setVolunteerBadge(me.volunteerBadge);
       setEmailVerified(me.emailVerified);
       setServerConsentState(me.serverConsent);
       setChatgptConnected(me.chatgptConnected);
@@ -129,20 +136,34 @@ export default function SettingsAccount({ settings, onSave, onBack, onHelp, onTe
   // QA-001: hub nenabízí vypnuté funkce (registrace/sync/serverová
   // AI). Účinný stav z backend resolveru AND Control; citlivé
   // funkce jsou bez čerstvého ověření zavřené (fail-closed).
+  // Klíče osobního odemčení admina bere hodnotu z backendu,
+  // Control je nezavře (15. 12. 2026).
   const [featureFlags, setFeatureFlags] = useState<Record<FeatureFlagKey, boolean>>(
     () => mergeFeatureFlags(cachedFeatureFlags(), cachedControlFeatures()),
   );
+  const [overrideKeys, setOverrideKeys] = useState<FeatureFlagKey[]>([]);
   useEffect(() => {
     let alive = true;
-    void Promise.all([fetchFeatureFlags(base), fetchControlFeatures()]).then(
-      ([flags, control]) => {
+    void Promise.all([fetchFeatureFlagsState(base), fetchControlFeatures()]).then(
+      ([{ flags, overrideKeys: keys }, control]) => {
         if (alive) {
-          setFeatureFlags(mergeFeatureFlags(flags, control ?? cachedControlFeatures()));
+          const merged = mergeFeatureFlagsWithOverride(
+            flags,
+            control ?? cachedControlFeatures(),
+            keys,
+          );
+          setFeatureFlags(merged);
+          setOverrideKeys(keys);
+          // Po přihlášení admin účtu s odemčeným sync +
+          // extendedSync se plná automatická synchronizace
+          // sama zapne (15. 12. 2026, režim sloučení).
+          void maybeEnableAdminAutoSync(base, keys, merged, getKnownAccountEmail());
         }
       },
     );
     return () => { alive = false; };
-  }, [base]);
+    // sessionPresent: po přihlášení znovu načíst vč. override.
+  }, [base, sessionPresent]);
 
   const withAccountBusy = async (fn: () => Promise<string>) => {
     if (accountBusy) return;
@@ -207,11 +228,26 @@ export default function SettingsAccount({ settings, onSave, onBack, onHelp, onTe
   if (subpage === "consent")
     return <SettingsAccountConsent form={form} onBack={backToHub} serverAiEnabled={featureFlags.serverAi} />;
   if (subpage === "sync")
-    return <SettingsAccountSync form={form} onBack={backToHub} syncEnabled={featureFlags.sync} />;
+    return (
+      <SettingsAccountSync
+        form={form}
+        onBack={backToHub}
+        syncEnabled={featureFlags.sync}
+        extendedSyncEnabled={featureFlags.extendedSync}
+        adminOverrideSync={overrideKeys.includes("sync") && overrideKeys.includes("extendedSync")}
+      />
+    );
   if (subpage === "vault")
     return <SettingsAccountVault form={form} onBack={backToHub} vaultEnabled={featureFlags.vault} />;
   if (subpage === "chatgpt") return <SettingsAccountChatgpt form={form} onBack={backToHub} />;
   if (subpage === "license") return <SettingsAccountLicense base={base} onBack={backToHub} />;
+  if (subpage === "usage")
+    return (
+      <>
+        <SettingsAccountUsage base={base} language={settings.language} />
+        <button className="btn ghost" onClick={backToHub}>← Zpět</button>
+      </>
+    );
   if (subpage === "admin" && role === "admin")
     return <SettingsAccountAdmin base={base} onBack={backToHub} />;
 
@@ -234,6 +270,25 @@ export default function SettingsAccount({ settings, onSave, onBack, onHelp, onTe
               <> E-mail zatím není ověřený — ověřte ho odkazem z e-mailu na stránce Účet rodiče.</>
             )}
             {emailVerified === true && <> E-mail je ověřený ✓</>}
+            {volunteerBadge && (
+              <>
+                {" "}
+                <span
+                  className="volunteer-role-badge"
+                  style={{
+                    display: "inline-block",
+                    padding: "2px 10px",
+                    borderRadius: 999,
+                    fontWeight: 700,
+                    background: "var(--surface-2, rgba(29,122,85,.14))",
+                    border: "1px solid var(--border, rgba(0,0,0,.18))",
+                  }}
+                >
+                  {volunteerBadge.labelCs}
+                </span>{" "}
+                Dobrovolnická práce běží v Controlu podle vašich oprávnění.
+              </>
+            )}
           </>
         ) : knownEmail ? (
           <>
@@ -369,6 +424,13 @@ export default function SettingsAccount({ settings, onSave, onBack, onHelp, onTe
         <span className="menu-text">
           Licence
           <small className="menu-sub">Bezplatná licence pro školy a partnery — základní funkce jsou zdarma i bez ní</small>
+        </span>
+        <span className="chev" aria-hidden="true">›</span>
+      </button>
+      <button type="button" className="menu-row" onClick={() => setSubpage("usage")}>
+        <span className="menu-text">
+          Způsob užívání a limity profilů
+          <small className="menu-sub">Doma hned do 5 profilů, škola po schválení 30 na učitele — vše zdarma, o víc lze požádat</small>
         </span>
         <span className="chev" aria-hidden="true">›</span>
       </button>

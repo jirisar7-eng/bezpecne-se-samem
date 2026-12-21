@@ -15,7 +15,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
-let stubReply = "Dobře, pověz mi, co se stalo.";
+let stubReply = "Dobře, rozumím. Děkuji, že jsi zavolal/a.";
 let lastStubBody = null;
 const stub = http.createServer((req, res) => {
   let raw = "";
@@ -33,6 +33,8 @@ const stubPort = stub.address().port;
 
 const tmp = mkdtempSync(join(tmpdir(), "mz-backend-p0189-"));
 process.env.DATA_DIR = tmp;
+// Izolace od skutečného Controlu: flagy jen lokální (freeCall=false).
+process.env.CONTROL_BASE_URL = "";
 process.env.ADMIN_TOKEN = "test-admin-token-p0189";
 process.env.GROQ_API_KEY = "test-groq-key-p0189";
 process.env.GROQ_API_BASE = `http://127.0.0.1:${stubPort}`;
@@ -72,7 +74,7 @@ let token = "";
 test("registrace + souhlas pro P0 testy", async () => {
   const reg = await req("/api/auth/register", {
     method: "POST",
-    body: JSON.stringify({ email: "p0@example.cz", password: "tajne-heslo-123", termsAccepted: true, termsVersion: "podminky-2026-12-14" }),
+    body: JSON.stringify({ email: "p0@example.cz", password: "tajne-heslo-123", termsAccepted: true, termsVersion: "podminky-2026-12-15" }),
   });
   assert.equal(reg.status, 201);
   token = reg.body.token;
@@ -93,7 +95,7 @@ test("registrace + souhlas pro P0 testy", async () => {
 const auth = () => ({ Authorization: `Bearer ${token}` });
 
 test("P0-1: klientský systemPrompt se ignoruje, server staví vlastní z allowlistu", async () => {
-  stubReply = "Dobře, pověz mi, co se stalo.";
+  stubReply = "Dobře, rozumím. Děkuji, že jsi zavolal/a.";
   const chat = await req("/api/ai/chat", {
     method: "POST",
     headers: auth(),
@@ -104,6 +106,7 @@ test("P0-1: klientský systemPrompt se ignoruje, server staví vlastní z allowl
       personaId: "hasic",
       line: "150",
       language: "cs",
+      scenarioId: "alergie", stepId: "co", optionIndex: 0,
       history: [
         {
           role: "user",
@@ -144,7 +147,7 @@ test("P0-1: bez personaId/line/language výchozí Sam/112/cs, neplatné hodnoty 
     const chat = await req("/api/ai/chat", {
       method: "POST",
       headers: auth(),
-      body: JSON.stringify({ provider: "groq", history: [], ...extra }),
+      body: JSON.stringify({ provider: "groq", scenarioId: "alergie", stepId: "co", optionIndex: 0, history: [{ role: "user", text: "Hoří u nás doma." }], ...extra }),
     });
     assert.equal(chat.status, 200);
     const parsed = JSON.parse(lastStubBody);
@@ -154,7 +157,8 @@ test("P0-1: bez personaId/line/language výchozí Sam/112/cs, neplatné hodnoty 
   }
 });
 
-test("P0-1: slovenština z allowlistu (language sk)", async () => {
+test("P1-1: slovenština bez revidovaného katalogu → 403 feature_disabled, poskytovatel se nevolá", async () => {
+  const before = lastStubBody;
   const chat = await req("/api/ai/chat", {
     method: "POST",
     headers: auth(),
@@ -163,13 +167,16 @@ test("P0-1: slovenština z allowlistu (language sk)", async () => {
       personaId: "operator112",
       line: "112",
       language: "sk",
+      scenarioId: "alergie", stepId: "co", optionIndex: 0,
       history: [{ role: "user", text: "Volám sa Janko, som doma." }],
     }),
   });
-  assert.equal(chat.status, 200);
-  const parsed = JSON.parse(lastStubBody);
-  assert.ok(parsed.messages[0].content.includes("Hovor slovensky"));
-  assert.ok(!lastStubBody.includes("Janko"), "slovenské jméno uniklo");
+  assert.equal(chat.status, 403);
+  assert.equal(chat.body.code, "feature_disabled");
+  assert.equal(lastStubBody, before, "poskytovatel se pro SK nesmí volat");
+  // SK prompt z allowlistu dál existuje pro budoucí revidovaný katalog.
+  const prompt = buildServerSystemPrompt({ personaId: "operator112", line: "112", language: "sk" });
+  assert.ok(prompt.includes("Hovor slovensky"));
 });
 
 test("P0-1: buildServerSystemPrompt nikdy nevkládá text od klienta", () => {
@@ -237,8 +244,8 @@ test("P0-2: nebezpečná odpověď poskytovatele přes endpoint → 502", async 
   const chat = await req("/api/ai/chat", {
     method: "POST",
     headers: auth(),
-    body: JSON.stringify({ provider: "groq", history: [] }),
+    body: JSON.stringify({ provider: "groq", scenarioId: "alergie", stepId: "co", optionIndex: 0, history: [{ role: "user", text: "Hoří u nás doma." }] }),
   });
   assert.equal(chat.status, 502);
-  stubReply = "Dobře, pověz mi, co se stalo.";
+  stubReply = "Dobře, rozumím. Děkuji, že jsi zavolal/a.";
 });

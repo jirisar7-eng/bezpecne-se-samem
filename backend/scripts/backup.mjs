@@ -81,18 +81,142 @@ const DB_PATH = join(DATA_DIR, "maly-zachranar.db");
  * se SCHEMA_VERSION v server.mjs (hlídá test-backup.mjs) —
  * server.mjs sem importovat nejde, jeho načtení spouští server.
  */
-export const KNOWN_SCHEMA_VERSION = 6;
+export const KNOWN_SCHEMA_VERSION = 17;
 
 /**
- * Jádrové tabulky a sloupce, bez kterých záloha není databáze
- * téhle aplikace (staré zálohy před účty/synchronizací mají jen
- * tyhle; zbytek server při startu vytvoří přes CREATE IF NOT
- * EXISTS). Sloupce navíc nevadí, chybějící ano.
+ * Povinné schéma podle verze databáze (P2-09, audit GPT
+ * 15. 12. 2026). Dřív se ověřovaly jen events+feedback, takže
+ * DB hlásící se jako schéma 11 bez tabulek P1 oprav prošla
+ * obnovou tiše a server by chybějící tabulky vytvořil prázdné
+ * (ztráta dat bez varování).
+ *
+ * - Schéma 17: totéž + ticket_reply_templates (šablony
+ *   odpovědí podpory); schéma 16 a starší ji nemají a obnova
+ *   starší zálohy ji nesmí vyžadovat.
+ * - Schéma 16: totéž + feature_flag_overrides (admin override
+ *   přepínačů per účet); schéma 15 a starší ji nemají a obnova
+ *   starší zálohy ji nesmí vyžadovat.
+ * - Schéma 15: totéž + web_page_layouts/
+ *   web_page_layout_revisions (layout stránky, Puck-style
+ *   editor); schéma 14 a starší je nemají a obnova starší
+ *   zálohy je nesmí vyžadovat.
+ * - Schéma 14: totéž + web_blocks/web_block_revisions
+ *   (editovatelnost webu); schéma 13 a starší je nemají a
+ *   obnova starší zálohy je nesmí vyžadovat.
+ * - Schéma 12: všechny tabulky a sloupce, které server
+ *   vytváří (vč. ai_safety_conversations.s1_codes z P1-GPT-02).
+ *   Chybějící tabulka/sloupec = odmítnutí obnovy.
+ * - Schéma 11: totéž bez s1_codes; schéma 10: totéž bez
+ *   tabulek bezpečnostního zámku (ai_safety_*).
+ * - Schéma 0–9 (staré zálohy): jádro events+feedback plus
+ *   tabulky zavedené danou verzí (viz LEGACY_TABLES_BY_VERSION);
+ *   obnova je povolená, ale NIKDY tiše — backup/restore
+ *   vypíše varování s verzí a tím, že migraci na schéma 12
+ *   provede server při startu. Sloupce navíc nevadí.
  */
-const REQUIRED_SCHEMA = {
-  events: ["id", "type", "scenario_id", "app_version", "created_at"],
-  feedback: ["id", "text", "contact", "publish_consent", "status", "created_at"],
+export const REQUIRED_SCHEMA = {
+  admin_audit_log: ["id", "actor", "action", "target", "detail", "created_at"],
+  ai_safety_conversations: ["id", "user_id", "state_level", "s1_codes", "s2_codes", "turn_count", "issued_hashes", "created_at", "updated_at", "expires_at"],
+  ai_safety_cooldowns: ["user_id", "state_level", "locked_until", "updated_at"],
+  call_log_reports: ["id", "app_version", "language", "log_count", "logs_json", "consent_at", "created_at"],
+  chatgpt_tokens: ["user_id", "client_id", "access_token", "refresh_token", "id_token", "email", "scope", "expires_at", "updated_at"],
+  consent_records: ["id", "user_id", "kind", "granted", "consent_version", "created_at", "language", "country", "actor_role", "parental_declaration"],
+  consents: ["user_id", "server_storage", "updated_at", "sync_storage", "vault_storage"],
+  email_verification_tokens: ["token_hash", "user_id", "expires_at", "created_at"],
+  event_daily_summaries: ["day", "type", "scenario_id", "app_version", "source_referrer", "utm_source", "count"],
+  events: ["id", "type", "scenario_id", "app_version", "created_at", "source_referrer", "utm_source", "utm_medium", "utm_campaign"],
+  feature_flag_overrides: ["user_id", "key", "enabled", "updated_at", "updated_by"],
+  feature_flags: ["key", "enabled", "updated_at", "updated_by"],
+  feedback: ["id", "text", "contact", "publish_consent", "status", "created_at", "decided_at"],
+  gdpr_audit: ["id", "subject_ref", "action", "detail", "created_at"],
+  google_accounts: ["user_id", "google_sub", "email", "created_at"],
+  google_login_codes: ["code_hash", "user_id", "expires_at", "created_at"],
+  google_oauth_states: ["state_hash", "nonce", "code_verifier", "expires_at", "created_at", "terms_version"],
+  license_keys: ["id", "private_key_pem", "created_at"],
+  license_requests: ["id", "user_id", "contact_name", "contact_email", "organization_name", "usage_type", "note", "status", "ticket_id", "license_id", "decided_by", "decided_at", "decision_reason", "created_at", "email_domain", "email_domain_type", "email_verified_at", "verify_token_hash", "verify_token_expires_at", "organization_id"],
+  licenses: ["license_id", "product_id", "edition", "kind", "holder_name", "holder_email", "entitlements", "issued_at", "expires_at", "revoked_at", "created_by", "usage_types"],
+  meta: ["key", "value"],
+  oauth_states: ["state", "user_id", "code_verifier", "nonce", "redirect_uri", "client_id", "created_at"],
+  org_profile_transfer_consents: ["id", "organization_id", "member_id", "teacher_user_id", "teacher_email", "profile_ids_json", "profile_count", "include_crisis_card", "delete_from_teacher", "consent_version", "language", "status", "created_at", "expires_at", "revoked_at", "consumed_at", "executed_by", "legal_basis_type", "legal_basis_reference", "transferred_count", "skipped_count"],
+  organization_members: ["id", "organization_id", "user_id", "email", "email_type", "role", "status", "invite_token_hash", "invite_token_expires_at", "invited_by", "data_transfer_state", "joined_at", "removed_at", "created_at"],
+  organizations: ["id", "name", "usage_type", "domain", "license_id", "max_teachers", "profiles_per_teacher", "ai_enabled", "ai_supervision_required", "created_at"],
+  passkey_challenges: ["challenge_hash", "purpose", "user_id", "expires_at", "created_at"],
+  passkey_credentials: ["credential_id", "user_id", "public_key_jwk", "alg", "sign_count", "transports", "created_at", "last_used_at"],
+  profile_limit_requests: ["id", "user_id", "requested_count", "reason", "status", "ticket_id", "decided_by", "decided_at", "decision_reason", "created_at"],
+  reset_tokens: ["token_hash", "user_id", "expires_at", "created_at"],
+  sessions: ["token_hash", "user_id", "expires_at", "created_at"],
+  sync_documents: ["user_id", "doc_key", "doc_id", "payload", "version", "updated_at", "updated_by"],
+  tickets: ["id", "name", "email", "category", "message", "status", "created_at", "resolved_at"],
+  ticket_reply_templates: ["id", "slug", "lang", "title", "body", "active", "created_by", "updated_by", "created_at", "updated_at"],
+  users: ["id", "email", "password_hash", "role", "created_at", "email_verified_at", "terms_accepted_at", "terms_version", "parent_guardian_declared_at", "usage_types", "usage_types_updated_at", "profile_limit_override", "profile_limit_grandfathered"],
+  vault_meta: ["user_id", "wrapped_key_passphrase", "wrapped_key_recovery", "kdf_params", "vault_schema_version", "version", "created_at", "updated_at", "updated_by"],
+  vault_pairing: ["id", "user_id", "payload", "created_at", "expires_at", "claimed_at", "created_by"],
+  vault_records: ["user_id", "record_id", "record_type", "ciphertext", "iv", "version", "updated_at", "updated_by", "deleted_at"],
+  visitor_day_hashes: ["day", "visitor_hash"],
+  visitor_day_summaries: ["day", "unique_visitors"],
+  web_block_revisions: ["id", "block_key", "action", "value", "draft_value", "published_value", "status", "actor", "actor_id", "actor_role", "reason", "legal_ack", "terms_version", "created_at"],
+  web_page_layout_revisions: ["id", "lang", "page", "action", "layout", "draft_layout", "published_layout", "status", "actor", "actor_id", "actor_role", "reason", "legal_ack", "terms_version", "created_at"],
+  web_page_layouts: ["lang", "page", "draft_layout", "published_layout", "status", "legal", "terms_version", "draft_by", "draft_author_id", "published_by", "published_at", "updated_by", "updated_at", "created_at"],
+  web_blocks: ["key", "lang", "page", "section", "kind", "label", "selector", "occurrence", "default_value", "draft_value", "published_value", "status", "legal", "terms_version", "draft_by", "draft_author_id", "published_by", "published_at", "decision_reason", "updated_by", "updated_at", "created_at"],
+  volunteer_agreements: ["id", "user_id", "doc_version", "language", "document_hash", "accepted_at", "revoked_at", "ip_hash", "status", "decided_at", "decided_by", "decision_reason"],
+  volunteer_comms_messages: ["id", "room_key", "thread_id", "author_id", "author_role", "audience_min_role", "body", "hidden_at", "hidden_by", "deleted_at", "created_at"],
+  volunteer_comms_reports: ["id", "message_id", "reporter_id", "reason", "status", "resolved_by", "resolved_at", "created_at"],
+  volunteer_comms_threads: ["id", "room_key", "title", "author_id", "created_at"],
+  volunteer_identity_verifications: ["id", "user_id", "method", "verified_at", "expires_at", "verified_by", "created_at"],
+  volunteer_permission_overrides: ["id", "user_id", "permission", "effect", "set_by", "set_at", "cleared_by", "cleared_at"],
+  volunteer_roles: ["id", "user_id", "role", "granted_by", "granted_at", "revoked_by", "revoked_at", "revoke_reason"],
+  volunteer_training_records: ["id", "user_id", "module", "training_version", "completed_at", "expires_at", "recorded_by", "created_at"],
 };
+
+/** Tabulky zavedené jednotlivými verzemi schématu 1–9. */
+const LEGACY_TABLES_BY_VERSION = {
+  1: ["admin_audit_log"],
+  2: ["consent_records", "sync_documents"],
+  3: ["feature_flags"],
+  4: ["licenses", "license_keys"],
+  5: ["call_log_reports"],
+  6: ["vault_meta", "vault_records", "vault_pairing", "gdpr_audit",
+      "event_daily_summaries"],
+  7: ["volunteer_agreements"],
+  8: ["volunteer_permission_overrides", "volunteer_comms_threads",
+      "volunteer_comms_messages", "volunteer_comms_reports"],
+  9: ["license_requests", "organizations", "organization_members",
+      "profile_limit_requests"],
+};
+
+/**
+ * Povinné tabulky/sloupce pro danou user_version. Pro 10–12
+ * plné schéma dané verze; pro 0–9 jádro + tabulky zavedené
+ * do dané verze (u nich stačí existence tabulky, sloupce
+ * doplní migrace serveru — staré sloupce se zpětně přesně
+ * rekonstruovat nedají).
+ */
+export function requiredSchemaForVersion(version) {
+  if (version >= 10) {
+    const schema = {};
+    for (const [table, columns] of Object.entries(REQUIRED_SCHEMA)) {
+      if (version === 10 && table.startsWith("ai_safety_")) continue;
+      if (version < 14 && table.startsWith("web_block")) continue;
+      if (version < 15 && table.startsWith("web_page_layout")) continue;
+      if (version < 16 && table === "feature_flag_overrides") continue;
+      if (version < 17 && table === "ticket_reply_templates") continue;
+      schema[table] = version < 12
+        ? columns.filter((col) => col !== "s1_codes")
+        : [...columns];
+    }
+    return schema;
+  }
+  const schema = {
+    events: ["id", "type", "scenario_id", "app_version", "created_at"],
+    feedback: ["id", "text", "contact", "publish_consent", "status", "created_at"],
+  };
+  for (let v = 1; v <= version; v += 1) {
+    for (const table of LEGACY_TABLES_BY_VERSION[v] ?? []) {
+      schema[table] = [];
+    }
+  }
+  return schema;
+}
 
 class UsageError extends Error {}
 class RestoreError extends Error {}
@@ -270,23 +394,6 @@ function verifyDatabase(path, label) {
         `${label} má porušené cizí klíče (foreign_key_check, ${fk.length} řádků): ${path}`,
       );
     }
-    for (const [table, columns] of Object.entries(REQUIRED_SCHEMA)) {
-      const present = db
-        .prepare(`PRAGMA table_info(${table})`)
-        .all()
-        .map((row) => row.name);
-      if (present.length === 0) {
-        throw new RestoreError(
-          `${label} nemá tabulku ${table} — není to databáze téhle aplikace: ${path}`,
-        );
-      }
-      const missing = columns.filter((col) => !present.includes(col));
-      if (missing.length > 0) {
-        throw new RestoreError(
-          `${label}: tabulce ${table} chybí sloupce ${missing.join(", ")}: ${path}`,
-        );
-      }
-    }
     const version = Number(
       db.prepare("PRAGMA user_version").get()?.user_version ?? 0,
     );
@@ -294,6 +401,23 @@ function verifyDatabase(path, label) {
       throw new RestoreError(
         `${label} má user_version ${version}, tenhle kód zná nejvýš ${KNOWN_SCHEMA_VERSION} — obnovu odmítám, ať novější databázi nepřepíše starší kód: ${path}`,
       );
+    }
+    for (const [table, columns] of Object.entries(requiredSchemaForVersion(version))) {
+      const present = db
+        .prepare(`PRAGMA table_info(${table})`)
+        .all()
+        .map((row) => row.name);
+      if (present.length === 0) {
+        throw new RestoreError(
+          `${label} (schéma ${version}) nemá tabulku ${table} — není to úplná databáze téhle aplikace, obnovu odmítám: ${path}`,
+        );
+      }
+      const missing = columns.filter((col) => !present.includes(col));
+      if (missing.length > 0) {
+        throw new RestoreError(
+          `${label} (schéma ${version}): tabulce ${table} chybí sloupce ${missing.join(", ")}: ${path}`,
+        );
+      }
     }
     return { ...counts(db), userVersion: version };
   } catch (err) {
@@ -331,6 +455,16 @@ function tempDirBeside(target) {
   return mkdtempSync(join(dir, `.${basename(target)}.tmp-`));
 }
 
+/** P2-09: stará záloha projde jen s výslovným varováním, ne tiše. */
+function warnLegacySchema(info, label) {
+  if (info.userVersion < KNOWN_SCHEMA_VERSION) {
+    console.log(
+      `Pozor: ${label} má schéma ${info.userVersion} (aktuální je ${KNOWN_SCHEMA_VERSION}). ` +
+      "Po obnově server při startu provede migraci; ověřte prosím, že jde o očekávanou starou zálohu.",
+    );
+  }
+}
+
 function backup(target) {
   const sourceStat = lstatOrNull(DB_PATH);
   if (!sourceStat) {
@@ -346,7 +480,7 @@ function backup(target) {
       `Záloha už existuje: ${target} — smažte ji, nebo zadejte jinou cestu.`,
     );
   }
-  verifyDatabase(DB_PATH, "Databáze");
+  warnLegacySchema(verifyDatabase(DB_PATH, "Databáze"), "databáze");
   const tmpDir = tempDirBeside(target);
   try {
     const temp = join(tmpDir, "backup.db");
@@ -434,7 +568,7 @@ function restore(source, target, force) {
     );
   }
   // 3) Ověřit zdroj DŘÍV, než se sáhne na cíl.
-  verifyDatabase(source, "Záloha");
+  warnLegacySchema(verifyDatabase(source, "Záloha"), "záloha");
 
   const tmpDir = tempDirBeside(target);
   const aside = [];

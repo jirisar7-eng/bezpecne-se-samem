@@ -206,7 +206,7 @@ test("integrace: vypnutí v Controlu odmítne přímé API 403 feature_disabled"
     method: "POST",
     body: JSON.stringify({
       email: "x@example.cz", password: "heslo12345",
-      termsAccepted: true, termsVersion: "podminky-2026-12-14",
+      termsAccepted: true, termsVersion: "podminky-2026-12-15",
     }),
   });
   assert.equal(reg.status, 403);
@@ -256,7 +256,7 @@ test("integrace: výpadek Controlu po expiraci TTL zavře citlivé funkce", asyn
     method: "POST",
     body: JSON.stringify({
       email: "y@example.cz", password: "heslo12345",
-      termsAccepted: true, termsVersion: "podminky-2026-12-14",
+      termsAccepted: true, termsVersion: "podminky-2026-12-15",
     }),
   });
   assert.equal(reg.status, 403);

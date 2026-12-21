@@ -15,12 +15,21 @@ test("legitimní přeformulování projde (víc nových slov, stejný význam)",
     validateAiReply("Dobře, pověz mi prosím, co přesně se stalo?", "Dobře, a co se stalo?").ok,
     true,
   );
+  // P1-GPT-01: kritická instrukce „nezavěšuj“ se neparafrázuje,
+  // projde jen přesné schválené znění.
+  assert.equal(
+    validateAiReply(
+      "Dobře, zůstaň kde jsi a nezavěšuj.",
+      "Dobře, zůstaň kde jsi a nezavěšuj.",
+    ).ok,
+    true,
+  );
   assert.equal(
     validateAiReply(
       "Dobře. Zůstaň na místě a nezavěšuj, telefon nech zapnutý.",
       "Dobře, zůstaň kde jsi a nezavěšuj.",
     ).ok,
-    true,
+    false,
   );
   assert.equal(
     validateAiReply("Neboj, všechno bude v pořádku.", "Neboj, pomůžu ti.").ok,

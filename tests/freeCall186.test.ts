@@ -123,9 +123,9 @@ test("1.18.6 prompt: systémový prompt volného hovoru nese databázi a pořad�
 test("1.20.0 domov: pokračování učení první, bezpečnostní trénink pod ním", () => {
   const home = read("src/components/HomeScreen.tsx");
   assert.ok(home.includes("Zavolat dispečerovi"), "domov: chybí hlavní karta Zavolat dispečerovi");
-  assert.ok(home.includes("Situace k tréninku"), "domov: chybí karta Situace k tréninku (P2 přejmenování)");
+  assert.ok(home.includes("Trénink tísňových hovorů"), "domov: chybí dlaždice Trénink tísňových hovorů");
   assert.ok(
-    home.indexOf("Pokračovat v učení") < home.indexOf("Situace k tréninku") && home.indexOf("Situace k tréninku") < home.indexOf("Zavolat dispečerovi"),
+    home.indexOf('aria-label="Bezpečí a pomoc"') < home.indexOf("Trénink tísňových hovorů") && home.indexOf("Trénink tísňových hovorů") < home.indexOf("Zavolat dispečerovi") && home.indexOf("Zavolat dispečerovi") < home.indexOf('aria-label="Pokračovat v učení"'),
     "domov: nové pořadí pokračování/situace/volný hovor nedrží",
   );
   assert.ok(home.includes("onFreeCall"), "domov: hlavní karta nevede na volný hovor");

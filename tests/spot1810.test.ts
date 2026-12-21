@@ -8,13 +8,13 @@ import { spotImage } from "../src/data/spotDangerChoices";
 
 const root = process.cwd();
 
-test("1.18.12 Najdi nebezpečí: obrázek podle prostředí, bez značek v mřížce", () => {
+test("Najdi nebezpečí: vlastní obrázek každé scény", () => {
   const byId = Object.fromEntries(SPOT_DANGER_SCENES.map((s) => [s.id, spotImage(s)]));
-  assert.ok(!byId.N01.includes("popalenina"), "N01 kuchyně není dřez");
-  assert.ok(!byId.N06.includes("pozar"), "N06 obývák není exteriér domu");
-  assert.ok(byId.N06.includes("rodic-neni-doma"));
-  assert.ok(byId.N17.includes("zlomenina"), "N17 kolo");
-  assert.ok(byId.N25.includes("tonuti") && byId.N30.includes("tonuti"));
+  // Každá scéna má vlastní obrázek, žádný se neopakuje.
+  assert.equal(new Set(Object.values(byId)).size, SPOT_DANGER_SCENES.length);
+  for (const scene of SPOT_DANGER_SCENES) {
+    assert.equal(byId[scene.id], `images/spot-danger/${scene.id.toLowerCase()}.webp`);
+  }
   if (process.env.MZ_CI_BEZ_BINAREK === "1") {
     // CI z čistého repa: binární webp nejsou v repozitáři
     // (REPRODUKOVATELNY-BUILD.md), existence obrázků se tu neověřuje.
@@ -25,7 +25,9 @@ test("1.18.12 Najdi nebezpečí: obrázek podle prostředí, bez značek v mří
     }
   }
   const detail = readFileSync(join(root, "src/components/learning/SpotDangerDetail.tsx"), "utf8");
-  assert.ok(!detail.includes("spot-dot"), "žádné klikací značky");
-  assert.ok(detail.includes("Obrázek ukazuje prostředí"));
-  assert.ok(!detail.includes("{scene.illustration}"), "popis scény se nevydává za obrázek");
+  assert.ok(detail.includes("spot-hotspot"), "klikací místa přímo v obrázku (Jiří 14. 12. 2026)");
+  assert.ok(detail.includes("alt={scene.illustration}"), "alt popisuje skutečný obrázek scény");
+  const list = readFileSync(join(root, "src/components/learning/SpotDangerList.tsx"), "utf8");
+  assert.ok(list.includes("spotImage(s)"), "seznam používá stejný obrázek scény jako detail");
+  assert.ok(!list.includes("SpotDangerArt"), "žádné prázdné SVG schéma v seznamu");
 });

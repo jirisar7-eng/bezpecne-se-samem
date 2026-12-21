@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 const tmp = mkdtempSync(join(tmpdir(), "mz-flags-"));
 process.env.DATA_DIR = tmp;
+process.env.CONTROL_BASE_URL = ""; // izolace od skutečného Controlu
 process.env.ADMIN_TOKEN = "test-token-flags";
 process.env.ADMIN_EMAILS = "sef@example.cz";
 const { createApp, SCHEMA_VERSION } = await import("./server.mjs");
@@ -23,11 +24,11 @@ test("veřejné čtení: SAFETY_EXIT výchozí vypnuté, ostatní zapnuté", asy
   assert.equal(r.status, 200);
   assert.equal(r.body.flags.safetyExit, false);
   assert.equal(r.body.flags.freeCall, false); // 1.20.1: do revize výchozí vypnuté
-  assert.equal(SCHEMA_VERSION, 6);
+  assert.equal(SCHEMA_VERSION, 17); // šablony odpovědí podpory (ticket_reply_templates)
 });
 test("admin seznam jen pro admina, běžný uživatel 403, nepřihlášený 401", async () => {
   assert.equal((await req("/api/admin/features")).status, 401);
-  const reg = await req("/api/auth/register", { method: "POST", body: JSON.stringify({ email: "rodic@example.cz", password: "heslo12345", termsAccepted: true, termsVersion: "podminky-2026-12-14" }) });
+  const reg = await req("/api/auth/register", { method: "POST", body: JSON.stringify({ email: "rodic@example.cz", password: "heslo12345", termsAccepted: true, termsVersion: "podminky-2026-12-15" }) });
   const denied = await req("/api/admin/features", { headers: { authorization: `Bearer ${reg.body.token}` } });
   assert.equal(denied.status, 403);
   const ok = await req("/api/admin/features", { headers: admin });

@@ -25,7 +25,7 @@ test("Control vypnutá registrace a freeCall platí i na serveru", async () => {
   assert.equal(flags.flags.freeCall, false);
   assert.equal(flags.flags.serverAi, true);
   const reg = await fetch(`${base}/api/auth/register`, { method: "POST", headers: { "content-type": "application/json" },
-    body: JSON.stringify({ email: "x@example.cz", password: "heslo12345", termsAccepted: true, termsVersion: "podminky-2026-12-14" }) });
+    body: JSON.stringify({ email: "x@example.cz", password: "heslo12345", termsAccepted: true, termsVersion: "podminky-2026-12-15" }) });
   assert.equal(reg.status, 403);
   assert.equal((await reg.json()).code, "feature_disabled");
 });

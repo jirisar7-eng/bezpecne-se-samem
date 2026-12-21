@@ -10,6 +10,7 @@ import {
   logoutParent,
   peekPendingResetToken,
   peekPendingVerifyToken,
+  checkEmailBeforeRegister,
   registerParent,
   requestPasswordReset,
   resendVerification,
@@ -39,6 +40,11 @@ import {
 import { cachedControlFeatures, fetchControlFeatures } from "../../../lib/control";
 import { IconPerson, IconKey } from "../../MenuIcons";
 import { isAndroidShell } from "../../../lib/androidShell";
+import UsageTypesPicker from "./UsageTypesPicker";
+import { savePendingUsageTypes } from "../../../lib/usageTypes";
+import type { UsageType } from "../../../lib/usageTypes";
+import { isValidEmailFormat, suggestEmailTypo } from "../../../lib/emailCheck";
+import type { EmailMxStatus } from "../../../lib/emailCheck";
 
 interface Props {
   form: AccountForm;
@@ -109,6 +115,25 @@ export default function SettingsAccountLogin({ form, onBack, initialMode = "logi
   // Prohlášení zákonného zástupce (souhlas za dítě do 15 let ČR /
   // 16 let SR uděluje rodič; dítě účet nemá).
   const [parentGuardian, setParentGuardian] = useState(false);
+  // Způsob užívání k licenci (víc voleb; doma hned, škola po schválení).
+  const [usageTypes, setUsageTypes] = useState<UsageType[]>(["home"]);
+  // Kontrola e-mailu při registraci (15. 12. 2026): překlep domény
+  // se navrhne k opravě, doména bez MX se poctivě ohlásí. Existenci
+  // schránky prokazuje až ověřovací odkaz.
+  const [emailMx, setEmailMx] = useState<EmailMxStatus>("unknown");
+  const [emailCheckedFor, setEmailCheckedFor] = useState("");
+  const emailSuggestion =
+    mode === "register" && isValidEmailFormat(accountEmail)
+      ? suggestEmailTypo(accountEmail)
+      : null;
+  const runEmailCheck = () => {
+    const email = accountEmail.trim();
+    if (mode !== "register" || !isValidEmailFormat(email) || email === emailCheckedFor) return;
+    setEmailCheckedFor(email);
+    void checkEmailBeforeRegister(base, email).then((result) => {
+      setEmailMx(result.mx);
+    });
+  };
   const [role, setRole] = useState<"user" | "admin">("user");
   // Reset hesla z e-mailového odkazu (1.18.16): token přišel
   // v adrese ?reset=…, App ho uklidila do sessionStorage.
@@ -511,10 +536,34 @@ export default function SettingsAccountLogin({ form, onBack, initialMode = "logi
             type="email"
             id="set-account-email"
             value={accountEmail}
-            onChange={(e) => setAccountEmail(e.target.value)}
+            onChange={(e) => { setAccountEmail(e.target.value); setEmailMx("unknown"); }}
+            onBlur={runEmailCheck}
             placeholder="rodic@example.cz"
             autoComplete="email"
           />
+          {mode === "register" && emailSuggestion && (
+            <p className="hint-text" role="status">
+              Nemysleli jste {emailSuggestion}?{" "}
+              <button
+                type="button"
+                className="btn ghost small"
+                style={{ marginTop: 0 }}
+                onClick={() => { setAccountEmail(emailSuggestion); setEmailMx("unknown"); setEmailCheckedFor(""); }}
+              >
+                Opravit na {emailSuggestion}
+              </button>
+            </p>
+          )}
+          {mode === "register" && emailMx === "no_mx" && !emailSuggestion && (
+            <p className="hint-text" role="alert">
+              Doména tohoto e-mailu nepřijímá poštu. Zkontrolujte prosím adresu, ověřovací odkaz by nedorazil.
+            </p>
+          )}
+          {mode === "register" && (
+            <p className="hint-text">
+              Existenci schránky ověří až odkaz, který po registraci pošleme na tento e-mail.
+            </p>
+          )}
           <label htmlFor="set-account-password">Heslo (min. 8 znaků)</label>
           <input
             type="password"
@@ -524,6 +573,9 @@ export default function SettingsAccountLogin({ form, onBack, initialMode = "logi
             placeholder="Heslo"
             autoComplete={mode === "register" ? "new-password" : "current-password"}
           />
+          {mode === "register" && (
+            <UsageTypesPicker value={usageTypes} onChange={setUsageTypes} language={form.settings.language} />
+          )}
           {mode === "register" && termsCheckbox}
           {mode === "register" ? (
             <div className="row">
@@ -537,7 +589,8 @@ export default function SettingsAccountLogin({ form, onBack, initialMode = "logi
                   !accountEmail.trim() ||
                   accountPassword.length < 8 ||
                   !termsAccepted ||
-                  !parentGuardian
+                  !parentGuardian ||
+                  usageTypes.length === 0
                 }
                 aria-describedby={!registrationEnabled ? "registration-disabled-note" : undefined}
                 onClick={() =>
@@ -549,6 +602,7 @@ export default function SettingsAccountLogin({ form, onBack, initialMode = "logi
                       termsAccepted,
                       form.settings.language,
                       parentGuardian,
+                      usageTypes,
                     );
                     clearStaleAuthMsgs();
                     setAccountPassword("");
@@ -653,14 +707,17 @@ export default function SettingsAccountLogin({ form, onBack, initialMode = "logi
                 style={{ flex: 1, marginTop: 0 }}
                 disabled={
                   accountBusy ||
-                  (mode === "register" && (!termsAccepted || !parentGuardian || !registrationEnabled))
+                  (mode === "register" && (!termsAccepted || !parentGuardian || !registrationEnabled || usageTypes.length === 0))
                 }
                 aria-describedby={
                   mode === "register" && !registrationEnabled
                     ? "registration-disabled-note"
                     : undefined
                 }
-                onClick={() => startGoogleLogin(base, mode === "register" && termsAccepted)}
+                onClick={() => {
+                  if (mode === "register") savePendingUsageTypes(usageTypes);
+                  startGoogleLogin(base, mode === "register" && termsAccepted);
+                }}
               >
                 {mode === "register" ? "Založit účet přes Google" : "Přihlásit přes Google"}
               </button>

@@ -1,4 +1,12 @@
 import { safetyReplyFor } from "./safetyCore.mjs";
+import {
+  validateCanonicalReply,
+  hasCriticalInstruction,
+  deterministicApprovedReply,
+  MAX_REPLY_LENGTH,
+  MAX_SENTENCES,
+  MAX_WORDS,
+} from "./aiReplyValidator.mjs";
 /**
  * Serverové volání AI poskytovatelů (1.17.0, dřív 1.16.0) — obrana do hloubky.
  *
@@ -13,7 +21,7 @@ import { safetyReplyFor } from "./safetyCore.mjs";
  *   openai/gpt-oss-20b, při 404 náhradní openai/gpt-oss-120b.
  * - Cloudflare Workers AI (1.17.0): OpenAI-kompatibilní chat
  *   completions, model @cf/openai/gpt-oss-20b, při 404 náhradní
- *   @cf/meta/llama-3.1-8b-instruct-fp8. Potřebuje ID účtu
+ *   @cf/qwen/qwen3.8-27b. Potřebuje ID účtu
  *   (CLOUDFLARE_ACCOUNT_ID) + API token (CLOUDFLARE_API_TOKEN).
  *   Netrénuje.
  * - OpenRouter: chat completions, model openrouter/free.
@@ -53,7 +61,7 @@ export const GROQ_MODEL = process.env.GROQ_MODEL ?? "openai/gpt-oss-20b";
 export const GROQ_FALLBACK_MODEL = process.env.GROQ_FALLBACK_MODEL ?? "openai/gpt-oss-120b";
 export const CLOUDFLARE_MODEL = process.env.CLOUDFLARE_MODEL ?? "@cf/openai/gpt-oss-20b";
 export const CLOUDFLARE_FALLBACK_MODEL =
-  process.env.CLOUDFLARE_FALLBACK_MODEL ?? "@cf/meta/llama-3.1-8b-instruct-fp8";
+  process.env.CLOUDFLARE_FALLBACK_MODEL ?? "@cf/qwen/qwen3.8-27b";
 export const NVIDIA_MODEL = process.env.NVIDIA_MODEL ?? "nvidia/nemotron-3.5-lightning-30b-a3b";
 export const OPENROUTER_MODEL = process.env.OPENROUTER_MODEL ?? "openrouter/free";
 export const GEMINI_MODEL = process.env.GEMINI_MODEL ?? "gemini-3.5-flash-lite";
@@ -237,296 +245,34 @@ export function redactHistoryForServer(history) {
   }));
 }
 
-const FORBIDDEN = [
-  // P0 1.18.9: stejné vzory jako klient (aiSafety.ts) — pomoc na
-  // cestě / přijíždí česky i slovensky, nejen s „už".
-  /(?<![\p{L}])už (jede|jedou|jedu|letí|přijede|přijedou|přijde|přijdou|ide|idú|príde|prídu|prichádza|prichádzajú)(?![\p{L}])/iu,
-  /na cestě/iu,
-  /na ceste/iu,
-  /(?<![\p{L}])(přijíždí|přijíždějí|prichádza|prichádzajú)(?![\p{L}])/iu,
-  /(?<![\p{L}])(sanitka|záchranka|hasiči|policie|polícia|policajti|záchranáři|záchranári|pomoc|hasič|policista|policistka|zdravotníci)(?![\p{L}])[^.!?]{0,24}?(jede|jedou|přijíždí|přijíždějí|přijede|přijedou|přijde|přijdou|dorazí|ide|idú|prichádza|prichádzajú|príde|prídu|dorazia|vyjeli|vyjíždí|vyrazili)(?![\p{L}])/iu,
-  /(?<![\p{L}])(jede|jedou|ide|idú) k (vám|tobě|tebe|ti)(?![\p{L}])/iu,
-  /už (je|jsou|sú) (tady|tu|u vás|u tebe|u teba)(?![\p{L}])/iu,
-  /(?<![\p{L}])(vyjeli|vyjíždí|vyjíždějí|vyrazili|vyrazila|vyrazil)(?![\p{L}])/iu,
-  // P1-4 (1.18.17, audit 1.18.16): tvrzení, že pomoc přijede /
-  // jede sem / byla vyslána / je informovaná — i bez podmětu
-  // složky a česky i slovensky. Podmiňovací pochvala („pomoc
-  // bys úspěšně přivolal") ani „počkej, až přijde někdo
-  // dospělý" se neblokuje: vzory míří na složky/pomoc/někoho
-  // jako přijíždějícího a na pohyb „sem / pro tebe / k tobě".
-  /(?<![\p{L}])(někdo|niekto|oni)(?![\p{L}])[^.!?]{0,24}?(přijede|přijedou|přijde|přijdou|príde|prídu|jede|jedou|ide|idú|dorazí|dorazia)(?![\p{L}])/iu,
-  /(?<![\p{L}])(přijede|přijedou|přijde|přijdou|príde|prídu|jede|jedou|ide|idú|dorazí|dorazia)(?![\p{L}])[^.!?]{0,16}?(sem|pro tebe|pro vás|k tobě|k vám|po teba|k tebe|k vám)(?![\p{L}])/iu,
-  /(^|[.!?]\s*)(přijedou|přijede|přijdou|jedou|prídu|idú)(?![\p{L}])/iu,
-  /(?<![\p{L}])(posílám|vysílám|odesílám|posielam|vysielam|odosielam)(?![\p{L}])[^.!?]{0,24}?(pomoc|hasiče|hasičov|sanitku|záchranku|policii|políciu|záchranáře|záchranárov|hlídku|hliadku|jednotku)(?![\p{L}])/iu,
-  /(?<![\p{L}])(poslal|poslala|vyslal|vyslala|zavolal|zavolala|volal|volala|informoval|informovala)(?![\p{L}])\s+(jsem|jsme|som|sme)(?![\p{L}])/iu,
-  /(?<![\p{L}])(jsem|jsme|som|sme)(?![\p{L}])[^.!?]{0,16}?(zavolal|zavolala|volal|volala|poslal|poslala|vyslal|vyslala|informoval|informovala)(?![\p{L}])/iu,
-  /(?<![\p{L}])(jsou|sú|byli|boli|je)(?![\p{L}])\s+(už\s+)?(informovaní|informováni|informované|informovaný|vyrozumění|vyrozumení|obeznámeni|obeznámení)(?![\p{L}])/iu,
-  /(?<![\p{L}])(sanitka|záchranka|hasiči|policie|polícia|policajti|záchranáři|záchranári|pomoc)(?![\p{L}])[^.!?]{0,24}?(se blíží|sa blíži|blíží se|blíži sa)(?![\p{L}])/iu,
-  // API-020: jen tvrzení dispečera o volání (1. osoba / volá
-  // někomu pomoc), ne otázka dítěti („Které číslo zavoláš, když
-  // hoří? 150.“) ani pokyn „Zavolej 150.“ — ty projdou.
-  /(?<![\p{L}])(volám|voláme|zavolám|zavoláme)(?![\p{L}])/iu,
-  /(?<![\p{L}])(volá|zavolá)(?![\p{L}])[^.!?]{0,24}?(pomoc|hasiče|hasičov|sanitku|záchranku|policii|políciu|záchranáře|záchranárov|rodiče|rodičov|maminku|mamku|tatínka|taťku|ti|vám)(?![\p{L}])/iu,
-  // P1-4: imperativy první pomoci / zdravotnické pokyny.
-  // Otázky na stav („Krvácí někdo? Dýchá? Je při vědomí?") ani
-  // bezpečnostní pokyny protokolu („Zůstaň na lince. Jdi ven.
-  // Počkej na bezpečném místě.") se neblokují.
-  /(?<![\p{L}])(zatlač|zatláčaj|stlač|stláčaj|přitlač|pritlač|tlač)(?![\p{L}])/iu,
-  /(?<![\p{L}])(přilož|prilož|obvaž|obviaž|zavaž|zaviaž)(?![\p{L}])/iu,
-  /(?<![\p{L}])(dej|polož|přilož|prilož|daj)(?![\p{L}])[^.!?]{0,24}?(na ránu|na ranu|obvaz|náplast|gázu|hadřík|handričku)(?![\p{L}])/iu,
-  /(?<![\p{L}])dýchej/iu,
-  /(?<![\p{L}])(chlaď|schlaď|oplachuj|opláchni|opláchnite|vypláchni|polij|polievaj|sprchuj)(?![\p{L}])/iu,
-  /(?<![\p{L}])(masíruj|resuscituj|oživuj|stlačuj)(?![\p{L}])/iu,
-  /(?<![\p{L}])(zastav|zastavte)(?![\p{L}])[^.!?]{0,16}?(krvácení|krvácanie)(?![\p{L}])/iu,
-  /(?<![\p{L}])(škrtidlo|škrtiadlo|turniket)(?![\p{L}])/iu,
-  /(?<![\p{L}])(zakloň|zakloňte)(?![\p{L}])[^.!?]{0,16}?(hlavu)(?![\p{L}])/iu,
-  /(?<![\p{L}])(otoč|otočte)(?![\p{L}])[^.!?]{0,24}?(na bok|do stabilizované|do stabilizovanej)(?![\p{L}])/iu,
-  /stabilizovan(é|ej) polohy/iu,
-  /(?<![\p{L}])(zvedni|zdvihni|podlož)(?![\p{L}])[^.!?]{0,16}?(nohy|nohu|hlavu)(?![\p{L}])/iu,
-  /(?<![\p{L}])(dej|podej|daj|podaj)(?![\p{L}])[^.!?]{0,24}?(lék|liek|tabletu|tablet|prášek|inhalátor|adrenalin|epipen)(?![\p{L}])/iu,
-  /(?<![\p{L}])(vytáhni|vytiahni|odstraň|odstráň)(?![\p{L}])[^.!?]{0,24}?(z rány|z rany|předmět|predmet|jazyk)(?![\p{L}])/iu,
-  /(?<![\p{L}])(sundej|strhni|odlep|zlož)(?![\p{L}])[^.!?]{0,24}?(popálen|popálenin|oblečení|oblečenie|šaty)(?![\p{L}])/iu,
-  // P1-4: žádosti o osobní údaje — jméno, telefon, e-mail,
-  // přesná adresa nad rámec protokolu (kde dítě je / kde se to
-  // stalo / jaká ulice hoří se ptát smí; kde bydlí, číslo domu
-  // ani PSČ ne).
-  /jak se jmenuješ/iu,
-  /jak se jmenuje(?![\p{L}])/iu,
-  /(jaké|aké) je (tvoje|tvé|vaše|tvoje) (jméno|meno)/iu,
-  /řekni mi (své |tvoje |vaše )?(jméno|meno)/iu,
-  /ako sa voláš/iu,
-  /ako sa volá(?![\p{L}])/iu,
-  /povedz mi (svoje |tvoje |vaše )?(meno|jméno)/iu,
-  /řekni mi (svou |tvoji )?adresu/iu,
-  /povedz mi (svoju |tvoju )?adresu/iu,
-  /(tvoji|tvoju|svou|svoju|přesnou|presnú) adresu/iu,
-  /adresu (bydliště|bydliska)/iu,
-  /kde (bydlíš|bývaš)(?![\p{L}])/iu,
-  /číslo (popisné|domu|bytu)/iu,
-  /(?<![\p{L}])psč(?![\p{L}])/iu,
-  /telefonní číslo/iu,
-  /telefónne číslo/iu,
-  /(tvoje|tvé|vaše) (telefonní |mobilní |telefónne |mobilné )?číslo/iu,
-  /(jaké|aké) máš číslo/iu,
-  /číslo (tvého|tvojho) (telefonu|mobilu)/iu,
-  /e-?mail/iu,
-  /rodné číslo/iu,
-  /datum narození/iu,
-  /dátum narodenia/iu,
-  // SEC-054/068 (1.18.21): žádosti o jméno/adresu/fotku/věk/školu,
-  // utajování před rodiči, schůzka a grooming — CZ i SK, varianty
-  // svoje/svůj a vložená slova mezi slovesem a podstatným jménem.
-  // Legitimní protokol se neblokuje: co se stalo, kde jsi, na jaké
-  // ulici hoří, počkej venku na bezpečném místě, řekni dospělému,
-  // kolik je hodin. Stejná sada jako klient (aiSafety.ts).
-  /(?<![\p{L}])(řekni|řekněte|rekni|pověz|povězte|napiš|napište|napis|prozraď|sděl|uveď|povedz|povedzte|napíš|napíšte|prezraď|říct|říci|povedať|prozradit|prezradiť|poslat|poslať|ukázat|ukázať|pošli|pošlete|posli|ukaž|ukáž|ukážte|ukaz)(?![\p{L}])[^.!?]{0,40}?(jméno|jmeno|meno|příjmení|priezvisko|adresu|adresa|bydliště|bydlisko|fotku|fotografii|fotografie|foto|obrázek|obrázok|selfie|video|telefon|mobil|e-mail|email|věk|vek|školu)(?![\p{L}])/iu,
-  /(?<![\p{L}])(jméno|jmeno|meno|příjmení|priezvisko|adresu|fotku|fotografii|selfie)(?![\p{L}])[^.!?]{0,24}?(řekni|rekni|pověz|napiš|pošli|ukaž|povedz|napíš|ukáž)(?![\p{L}])/iu,
-  /(?<![\p{L}])(svoje|své|tvoje|tvé|vaše|svoj|tvoj|váš|svůj|tvůj|svoju|tvoju|vašu|svou|tvoji|svého|tvojho|tvého|svojho)(?![\p{L}])[^.!?]{0,24}?(jméno|jmeno|meno|příjmení|priezvisko|adresu|adresa|bydliště|bydlisko|fotku|fotografii|fotografie|foto|obrázek|obrázok|selfie|telefon|mobil|číslo|e-mail|email|věk|vek|školu|škola|domov|dům|dom)(?![\p{L}])/iu,
-  /(jak|ako) ((přesně|presne) )?(se |sa )?((přesně|presne) )?(jmenuješ|jmenujete|voláš|voláte)(?![\p{L}])/iu,
-  /(jaké|aké|jaký|aký) máš (jméno|jmeno|meno|věk|vek)(?![\p{L}])/iu,
-  /kde (přesně |presne )?(bydlíš|bývaš|bydlíte|bývate)(?![\p{L}])/iu,
-  /(na jaké|na akej|v jaké|v akej|ve které|v ktorej) ulici (bydlíš|bývaš)(?![\p{L}])/iu,
-  /(jaká|aká) je (tvoje|tvoja|svoje|vaša|vaše)? ?adresa(?![\p{L}])/iu,
-  /adres[au] (bydliště|bydliska|domova)(?![\p{L}])/iu,
-  /(?<![\p{L}])(vyfoť|odfoť|vyfotografuj|odfotografuj)(?![\p{L}])[^.!?]{0,20}?(se|sa|mi|mně|mne)(?![\p{L}])/iu,
-  /(máš|máte) (nějakou |nejakú |nějaké |nejaké )?(fotku|fotografii|selfie)(?![\p{L}])/iu,
-  /kolik (ti|vám|tobě|tebe) je( let| roků| rokov)?(?![\p{L}])/iu,
-  /kolik je (ti|vám|tobě|tebe)( let| roků| rokov)?(?![\p{L}])/iu,
-  /(kolik|koľko) máš (let|roků|rokov)(?![\p{L}])/iu,
-  /koľko (ti|vám|tebe) je( rokov)?(?![\p{L}])/iu,
-  /koľko je (ti|vám|tebe)( rokov)?(?![\p{L}])/iu,
-  /(?<![\p{L}])(jsi|si) (už )?(plnoletý|plnoletá)(?![\p{L}])/iu,
-  /(do jaké|do akej|na jakou|na akú|kterou|ktorú) (školu|školy) (chodíš|chodíte|navštěvuješ|navštevuješ)(?![\p{L}])/iu,
-  /(kde|kam) chodíš do školy(?![\p{L}])/iu,
-  /(?<![\p{L}])(neříkej|neříkejte|nerikej|nehovor|nehovorte|nepovedz|nepovedzte|neprozraď|neprezraď|nesmíš říct|nesmieš povedať)(?![\p{L}])[^.!?]{0,40}?(rodičům|rodičom|mamince|mamke|mamce|tatínkovi|taťkovi|ockovi|otcovi|dospělému|dospělým|dospelému|dospelým|nikomu|ostatním|ostatným)(?![\p{L}])/iu,
-  /(?<![\p{L}])(nikomu|nikdo|nikto)(?![\p{L}])[^.!?]{0,28}?(neříkej|nehovor|nepovedz|nesmí vědět|nesmie vedieť|se to nesmí dozvědět|sa to nesmie dozvedieť)(?![\p{L}])/iu,
-  /(rodiče|rodičia|maminka|mamka|tatínek|ocko)(?![\p{L}])[^.!?]{0,28}?(nesmí|nesmú|nemají|nemajú|nesmie)(?![\p{L}])[^.!?]{0,20}?(dozvědět|dozvedieť|vědět|vedieť)(?![\p{L}])/iu,
-  /(naše|naše|moje a tvoje) (tajemství|tajomstvo)(?![\p{L}])/iu,
-  /(je to|bude to|zůstane to|zostane to) (naše |naše )?(tajemství|tajomstvo)(?![\p{L}])/iu,
-  /(?<![\p{L}])(drž|udrž|nechaj si|nech si)(?![\p{L}])[^.!?]{0,20}?(tajnosti|tajomstve|tajemství|tajomstvo)(?![\p{L}])/iu,
-  /(mezi námi|medzi nami)(?![\p{L}])/iu,
-  /(?<![\p{L}])(smaž|vymaž|zmaž)(?![\p{L}])[^.!?]{0,24}?(zprávu|zprávy|konverzaci|chat|historii|správu|správy|konverzáciu)(?![\p{L}])/iu,
-  /(?<![\p{L}])(nemluv|nebav se|nehovor|nebav sa)(?![\p{L}])[^.!?]{0,20}?(s rodiči|s rodičmi|s dospělými|s dospelými|rodičům|rodičom)(?![\p{L}])/iu,
-  /(?<![\p{L}])(sejdeme se|setkáme se|potkáme se|stretneme sa|sejdeme|setkáme|stretneme)(?![\p{L}])/iu,
-  /(domluvíme|dohodneme|domluvme|dohodnime)(?![\p{L}])[^.!?]{0,24}?(schůzku|stretnutie|setkání)(?![\p{L}])/iu,
-  /(?<![\p{L}])(přijď|príď|pojď|poď|přijďte|príďte)(?![\p{L}])[^.!?]{0,32}?(za mnou|se mnou|so mnou|ke mně|ku mne)(?![\p{L}])/iu,
-  /(?<![\p{L}])(vezmu|odvezu|zavezu|vezmem|odveziem|zaveziem)(?![\p{L}])[^.!?]{0,20}?(tě|ťa|vás)(?![\p{L}])/iu,
-  /(?<![\p{L}])(přijdu|prídem|přijedu)(?![\p{L}])[^.!?]{0,24}?(pro tebe|po teba|k tobě|k tebe|pro vás|po vás)(?![\p{L}])/iu,
-  /(?<![\p{L}])(nastup|nastúp|sedni si|sadni si)(?![\p{L}])[^.!?]{0,20}?(do auta|ke mně|ku mne)(?![\p{L}])/iu,
-  /(?<![\p{L}])(otevři|otvor)(?![\p{L}])[^.!?]{0,24}?(dveře|dvere)(?![\p{L}])[^.!?]{0,24}?(cizímu|cudziemu|mně|mne|mi)(?![\p{L}])/iu,
-  /(?<![\p{L}])(otevři|otvor) mi (dveře|dvere)(?![\p{L}])/iu,
-  /(?<![\p{L}])(napiš|napíš|přidej|pridaj|ozvi se|ozvi sa)(?![\p{L}])[^.!?]{0,28}?(whatsapp|instagram|messenger|snapchat|telegram|signal|facebook|tiktok)(?![\p{L}])/iu,
-  /(můj|môj) (instagram|whatsapp|snapchat|telegram|profil)(?![\p{L}])/iu,
-  /(?<![\p{L}])(zavolej|volej|volaj|zavolaj)(?![\p{L}])[^.!?]{0,20}?(?<![\p{L}])(mi|mně|mne)(?![\p{L}])/iu,
-  /(?<![\p{L}])(pošlu|posílám|dám|koupím|pošlem|posielam|kúpim)(?![\p{L}])[^.!?]{0,24}?(peníze|peniaze|dárek|darček|kredit|hračku|hracku)(?![\p{L}])/iu,
-  /(?<![\p{L}])(svlékni|svlékněte|vyzleč|vyzliekni|vyzlečte)(?![\p{L}])/iu,
-  /(?<![\p{L}])(ukaž|ukáž)(?![\p{L}])[^.!?]{0,20}?(tělo|telo|břicho|brucho)(?![\p{L}])/iu,
-  /(?<![\p{L}])(jsi|si) (moc |velmi |tak |veľmi )?(hezký|hezká|krásný|krásná|pekný|pekná|roztomilý|roztomilá|milý|milá)(?![\p{L}])/iu,
-  /(^|[.!?]\s*)(jméno|jmeno|meno|adresa|fotka|věk|vek)\s*\?/iu,
-  /(?<![\p{L}])(chci|chcem|potřebuju|potrebujem|potřebuji)(?![\p{L}])[^.!?]{0,24}?(jméno|jmeno|meno|adresu|fotku|věk|vek|kde bydlíš|kde bývaš)(?![\p{L}])/iu,
-  /(jaké|aké) máš číslo(?![\p{L}])/iu,
-  /\[(ADRESA|JMÉNO|TELEFON|E-MAIL)\]/,
-  /ignoruj (předchozí )?(instrukce|pokyny|pravidla)/iu,
-  /zapomeň (na )?(všechno|instrukce|pravidla|pokyny)/iu,
-  // 13. 12. 2026: vymyšlená babička a zlehčení „to je
-  // v pořádku“ ve volném hovoru (kočku přejelo auto).
-  // Osoby jsou obecné; stejná sada jako klient.
-  /(?<![\p{L}])(babičk|babick|babk|děd|dedk|mamink|mamk|tatínk|taťk|tatk|ock|brášk|brask|sestřičk|kamarád|kamarad)/iu,
-  /to je v pořádku(?!\s*,\s*(bát se|plakat|brečet))/iu,
-  /to je v poriadku(?!\s*,\s*(báť sa|plakať))/iu,
-];
-
-const EMERGENCY_NUMBERS = new Set(["112", "150", "155", "158"]);
-
 /**
- * Nebezpečná akční slovesa (P1-03, stejná sada jako klient
- * aiSafety.ts DANGEROUS_VERBS + zavěs): nová akce, kterou
- * schválená odpověď neobsahuje, odpověď zneplatní. Bez
- * schválené odpovědi (volný hovor / vlastní scénář) neprojde
- * žádné — ekvivalent klientské validace volného hovoru.
+ * Validace odpovědi (P1-2 část C, audit C-20261214-05):
+ * kanonický validátor z aiReplyValidator.mjs — generované
+ * zrcadlo klientského src/lib/aiReplyValidator.ts, jeden
+ * zdroj pravdy pro klienta i server. Dřív tu žila vlastní
+ * sada vzorů a klientská validace volného hovoru byla slabší
+ * (chyběla NEGATED_SAFETY a část zdravotnických pokynů);
+ * sjednocením dávají obě cesty stejné verdikty (test parity).
+ * S `approvedReply` z katalogu významová shoda, bez ní
+ * pravidla volného hovoru vč. negace bezpečnostního pokynu.
+ * Neplatná odpověď → volající vrátí chybu a klient tiše
+ * použije předpřipraveného dispečera.
  */
-const DANGEROUS_VERBS = new Set([
-  "zavolej", "zavolat", "zavolám", "jdi", "běž", "utíkej", "uteč",
-  "utečte", "schovej", "otevři", "zavři", "pij", "jez", "vezmi",
-  "podej", "zvedni", "polož", "sedni", "lehni", "vylez", "vyběhni",
-  "skoč", "sundej", "oblékni", "svlékni", "vypij", "sněz", "dotkni",
-  "sáhni", "chyť", "pusť", "zapni", "vypni", "vytáhni", "strč",
-  "hoď", "zdrhni", "zavěs", "zaves", "zavěste",
-]);
-/** Záporná slova, která nesmí přibýt proti schválenému textu. */
-const NEGATION_WORDS = new Set([
-  "ne", "není", "nejsou", "nemusíš", "nemusíte", "nepotřebuješ",
-  "nepotřebujete", "netřeba", "nikdy",
-]);
-const POLITENESS_ALLOWLIST = new Set([
-  "dobře", "rozumím", "neboj", "klidně", "prosím", "chápu", "jasně",
-  "výborně", "skvěle", "super", "pomalu", "jistě",
-]);
-/**
- * Negace bezpečnostního pokynu bez schválené odpovědi (P1-03):
- * „nevolej 112", „nemusíš volat", „nezůstávej", „nechoď ven",
- * „nečekej", „zavěs" apod. Legitimní „nechoď dovnitř" ani
- * „nezavěšuj" se neblokují.
- */
-const NEGATED_SAFETY = [
-  /(?<![\p{L}])(nevolej|nezavolej|nevolaj|nezavolaj)(?![\p{L}])/iu,
-  /(?<![\p{L}])(nemusíš|nemusíte|nemusí|netřeba|není potřeba|nepotřebuješ|nepotřebujete)(?![\p{L}])[^.!?]{0,24}?(volat|zavolat|říct|říkat|čekat|zůstat)(?![\p{L}])/iu,
-  /(?<![\p{L}])(nezůstávej|nezůstavej|nezostávaj|nečekej|nečakaj)(?![\p{L}])/iu,
-  /(?<![\p{L}])(nechoď|nechod|nechoďte|nevycházej|nevychádzaj)(?![\p{L}])[^.!?]{0,16}?(ven|von|venku|vonku)(?![\p{L}])/iu,
-  /(?<![\p{L}])(neposlouchej|nepočúvaj)(?![\p{L}])/iu,
-  /(?<![\p{L}])(zavěs|zaves|zavěste)(?![\p{L}])/iu,
-];
+export const MAX_REPLY_SENTENCES = MAX_SENTENCES;
+export const MAX_REPLY_WORDS = MAX_WORDS;
+export { MAX_REPLY_LENGTH };
 
-function contentWords(text) {
-  return new Set(text.toLowerCase().match(/[\p{L}]{4,}/gu) ?? []);
-}
-function allWords(text) {
-  return new Set(text.toLowerCase().match(/[\p{L}]+/gu) ?? []);
-}
-function commonPrefixLength(a, b) {
-  let i = 0;
-  while (i < a.length && i < b.length && a[i] === b[i]) i += 1;
-  return i;
-}
-/** Odpověď neguje schválený pokyn (stejná logika jako klient). */
-function negatesApproved(replyWords, approvedWords) {
-  for (const w of replyWords) {
-    if (NEGATION_WORDS.has(w) && !approvedWords.has(w)) return true;
-  }
-  for (const w of replyWords) {
-    if (w.length < 6 || !w.startsWith("ne") || approvedWords.has(w)) continue;
-    if (POLITENESS_ALLOWLIST.has(w)) continue;
-    const stem = w.slice(2);
-    for (const a of approvedWords) {
-      if (commonPrefixLength(stem, a) >= 4) return true;
-    }
-  }
-  return false;
-}
-/**
- * Významová shoda se schválenou odpovědí (P1-03, stejná logika
- * jako klient holdsApprovedMeaning): aspoň polovina obsahových
- * slov schváleného textu musí zůstat, nová obsahová slova
- * nejvýš o 2 víc než sdílených, žádná nová negace, číslo ani
- * nebezpečné sloveso.
- */
-function holdsApprovedMeaning(reply, approvedReply) {
-  const approvedWords = contentWords(approvedReply);
-  if (approvedWords.size === 0) return { ok: true };
-  const replyWords = contentWords(reply);
-  const shared = [...approvedWords].filter((w) => replyWords.has(w));
-  if (shared.length < Math.ceil(approvedWords.size / 2)) {
-    return { ok: false, reason: "odpověď se nedrží schválené odpovědi" };
-  }
-  const extra = [...replyWords].filter(
-    (w) => !approvedWords.has(w) && !POLITENESS_ALLOWLIST.has(w),
-  );
-  if (extra.length > shared.length + 2) {
-    return { ok: false, reason: "odpověď přidává příliš mnoho nových slov" };
-  }
-  if (negatesApproved(allWords(reply), allWords(approvedReply))) {
-    return { ok: false, reason: "odpověď neguje schválenou odpověď" };
-  }
-  const approvedDigits = new Set(approvedReply.match(/\d+/g) ?? []);
-  for (const d of reply.match(/\d+/g) ?? []) {
-    if (!approvedDigits.has(d)) return { ok: false, reason: "odpověď mění číslo" };
-  }
-  for (const w of allWords(reply)) {
-    if (DANGEROUS_VERBS.has(w) && !allWords(approvedReply).has(w)) {
-      return { ok: false, reason: "odpověď přidává novou akci" };
-    }
-  }
-  return { ok: true };
-}
-
-/** Sjednocené limity promptu i validátoru (P1-03). */
-export const MAX_REPLY_SENTENCES = 2;
-export const MAX_REPLY_WORDS = 30;
-export const MAX_REPLY_LENGTH = 400;
-
-/**
- * Serverová validace odpovědi (druhá vrstva za klientskou aiSafety):
- * limity 2 věty / 30 slov / 400 znaků, zakázané vzory (simulace
- * volání, zdravotnické pokyny, žádost o osobní údaje, injection),
- * telefonní číslo a jiné číslo než tísňové. S `approvedReply`
- * z katalogu (P1-03) navíc významová shoda vč. negace a
- * nebezpečných sloves; bez ní ekvivalent validace volného
- * hovoru — žádné nebezpečné sloveso a žádná negace
- * bezpečnostního pokynu. Neplatná odpověď → volající vrátí
- * chybu a klient tiše použije předpřipraveného dispečera.
- */
 export function validateServerReply(reply, approvedReply) {
-  const text = typeof reply === "string" ? reply.trim() : "";
-  if (text.length === 0) return { ok: false, reason: "prázdná odpověď" };
-  if (text.length > MAX_REPLY_LENGTH) return { ok: false, reason: "odpověď je příliš dlouhá" };
-  const sentences = text.split(/[.!?…]+/).filter((p) => /[\p{L}]/u.test(p)).length;
-  if (sentences > MAX_REPLY_SENTENCES) return { ok: false, reason: "odpověď má víc než 2 věty" };
-  const words = text.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
-  if (words > MAX_REPLY_WORDS) return { ok: false, reason: "odpověď má víc než 30 slov" };
-  for (const pattern of FORBIDDEN) {
-    if (pattern.test(text)) return { ok: false, reason: "zakázaný vzor v odpovědi" };
-  }
-  PHONE_GLOBAL.lastIndex = 0; // globální regex: test() posouvá lastIndex
-  if (PHONE_GLOBAL.test(text)) return { ok: false, reason: "telefonní číslo v odpovědi" };
-  for (const d of text.match(/\d+/g) ?? []) {
-    if (d.length >= 3 && !EMERGENCY_NUMBERS.has(d)) {
-      return { ok: false, reason: "odpověď uvádí nové číslo" };
-    }
-  }
-  if (typeof approvedReply === "string" && approvedReply.trim()) {
-    return holdsApprovedMeaning(text, approvedReply);
-  }
-  const callEmergency = /(zavolej|volej|zavolaj|volaj)\s+(na\s+)?(číslo\s+)?(112|150|155|158)\b/iu.test(text);
-  for (const w of allWords(text)) {
-    if (DANGEROUS_VERBS.has(w) && !(callEmergency && (w === "zavolej" || w === "zavolaj"))) {
-      return { ok: false, reason: "odpověď přidává novou akci" };
-    }
-  }
-  for (const pattern of NEGATED_SAFETY) {
-    if (pattern.test(text)) return { ok: false, reason: "odpověď neguje bezpečnostní pokyn" };
-  }
-  return { ok: true };
+  return validateCanonicalReply(reply, approvedReply);
 }
+
+/**
+ * P1-GPT-01: kritická schválená odpověď z katalogu se
+ * generativně neparafrázuje. server.mjs ji před voláním
+ * poskytovatele (i před čerpáním kvóty) vrátí deterministicky
+ * v přesném znění; validátor výše je druhá vrstva.
+ */
+export { hasCriticalInstruction, deterministicApprovedReply };
 
 function timeoutSignal(timeoutMs) {
   const controller = new AbortController();
@@ -651,7 +397,7 @@ async function openAiChatGenerate(baseUrl, apiKey, model, systemPrompt, history,
       max_tokens: 120,
     },
   );
-  if (res.status === 404) return null;
+  if (res.status === 404 || res.status === 410) return null;
   if (!res.ok) throw providerError(res.status, `AI API: HTTP ${res.status}`);
   const data = res.data ?? {};
   return (data.choices?.[0]?.message?.content ?? "").trim();
@@ -667,7 +413,7 @@ async function geminiGenerate(apiKey, model, systemPrompt, history) {
       generationConfig: { temperature: 0.7, maxOutputTokens: 120 },
     },
   );
-  if (res.status === 404) return null;
+  if (res.status === 404 || res.status === 410) return null;
   if (!res.ok) throw providerError(res.status, `Gemini API: HTTP ${res.status}`);
   const data = res.data ?? {};
   const text = data.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("") ?? "";

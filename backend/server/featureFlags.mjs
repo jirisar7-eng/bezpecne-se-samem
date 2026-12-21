@@ -5,6 +5,9 @@
  * metadata, změnu a audit vidí výhradně administrátor.
  * SAFETY_EXIT je citlivá a výchozí vypnutá; i po zapnutí smí
  * volat jen s povolením rodiče za PINem a vždy s potvrzením.
+ * Nad globálním stavem stojí admin override per účet
+ * (feature_flag_overrides, schéma 16) jen pro ověřeného
+ * administrátora; SAFETY_EXIT účinně nezapne nikdy.
  */
 export const FEATURE_FLAGS = [
   { key: "safetyExit", name: "Je to skutečné (SAFETY_EXIT)", description: "Východ z tréninku ke skutečné pomoci. Zatím neaktivní v kódu aplikace — zapnutí tady zatím nic neudělá. Po aktivaci v kódu bude navíc potřeba povolení rodiče za PINem a potvrzení před vytočením.", defaultEnabled: false, sensitive: true },
@@ -15,6 +18,7 @@ export const FEATURE_FLAGS = [
   { key: "registration", name: "Registrace účtů rodičů", description: "Zakládání nových rodičovských účtů. Vypnutí neblokuje přihlášení existujících účtů.", defaultEnabled: true, sensitive: true },
   { key: "vault", name: "E2E trezor (API klíče a záznamy hovorů)", description: "Šifrovaný trezor rodiče na serveru (1.20.0). Citlivé, výchozí vypnuté, bez ověření Controlu fail-closed vypnuté. Zapnutí navíc vyžaduje souhlas vault_storage rodiče.", defaultEnabled: false, sensitive: true },
   { key: "extendedSync", name: "Rozšířená synchronizace (omalovánky, stav UI)", description: "Dokumenty coloring a ui_state v synchronizaci (1.20.0). Citlivé, výchozí vypnuté, bez ověření Controlu fail-closed vypnuté.", defaultEnabled: false, sensitive: true },
+  { key: "sofieChat", name: "Chat se Sofií na webu (dospělí)", description: "Veřejný chat s AI asistentkou Sofií na prezentačním webu, jen pro dospělé návštěvníky a jen o projektu. Citlivé, výchozí vypnuté, bez ověření Controlu fail-closed vypnuté. Zapnutí vyžaduje přepínač v Controlu i v backendu (AND resolver), teprve pak se ukáže widget na webu; odpovědi AI navíc vyžadují zapnutou serverovou cestu AI (serverAi), jinak odpovídá jen připravené FAQ. Konverzace se neukládá.", defaultEnabled: false, sensitive: true },
 ];
 /**
  * Klíče, které starší Control ještě nezná: chybějící hodnota
@@ -23,12 +27,24 @@ export const FEATURE_FLAGS = [
  * před aktualizací Controlu shodilo všechny citlivé funkce.
  * Přítomná ne-boolean hodnota je dál chyba odpovědi.
  */
-const OPTIONAL_CONTROL_KEYS = new Set(["vault", "extendedSync"]);
+const OPTIONAL_CONTROL_KEYS = new Set(["vault", "extendedSync", "sofieChat"]);
 const byKey = new Map(FEATURE_FLAGS.map((f) => [f.key, f]));
 export function createFeatureFlagTables(db) {
   db.exec(`CREATE TABLE IF NOT EXISTS feature_flags (
     key TEXT PRIMARY KEY, enabled INTEGER NOT NULL,
     updated_at TEXT NOT NULL DEFAULT (datetime('now')), updated_by TEXT);`);
+  // Admin override per účet (schéma 16, 15. 12. 2026): vlastní
+  // přepínače ověřeného administrátora (Jiřího účet) nad globálním
+  // stavem místní AND Control. Řádek existuje, jen když si admin
+  // override nastavil (nebo proběhl seed vlastníka); chybějící
+  // řádek = platí globální stav. Bez FK kaskády záměrně: výmaz
+  // účtu maže řádky explicitně (deleteUserData v auth.mjs).
+  db.exec(`CREATE TABLE IF NOT EXISTS feature_flag_overrides (
+    user_id INTEGER NOT NULL, key TEXT NOT NULL,
+    enabled INTEGER NOT NULL,
+    updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_by TEXT,
+    PRIMARY KEY (user_id, key));`);
   const insert = db.prepare("INSERT OR IGNORE INTO feature_flags (key, enabled, updated_at) VALUES (?, ?, NULL)");
   for (const f of FEATURE_FLAGS) insert.run(f.key, f.defaultEnabled ? 1 : 0);
 }
@@ -71,6 +87,121 @@ export function setFeatureFlag(db, key, enabled, actor, confirm = false, expecte
       updated_at=excluded.updated_at, updated_by=excluded.updated_by`)
     .run(key, enabled ? 1 : 0, actor ?? null);
   return listFeatureFlags(db).find((x) => x.key === key);
+}
+
+/**
+ * Admin override přepínačů jen pro vlastní ověřený admin účet
+ * (15. 12. 2026, přání Jiřího: vše odemčené jen pro jeho účet,
+ * ostatní dál podle Controlu). Override se uplatní výhradně
+ * v resolveFeatureFlags, když je user role=admin a má ověřený
+ * e-mail; pro anonyma i běžného uživatele se řádky ignorují,
+ * i kdyby v DB existovaly (např. po snížení role).
+ *
+ * SAFETY_EXIT zůstává účinně VŽDY false, i pro Jiřího a i při
+ * override enabled=true: funkce je v kódu klienta neaktivní
+ * (SAFETY_EXIT_ACTIVE=false) a override ji nesmí oživit.
+ * Uložený řádek true je jen záznam přání „vše zapnuto“.
+ */
+export function isAdminOverrideEligible(user) {
+  return !!user && user.role === "admin" && user.emailVerified === true;
+}
+/** Override pro všechny klíče; enabled null = bez override. */
+export function listFeatureFlagOverrides(db, userId) {
+  const rows = db.prepare(
+    "SELECT key, enabled, updated_at, updated_by FROM feature_flag_overrides WHERE user_id = ?",
+  ).all(userId);
+  const stored = new Map(rows.map((r) => [r.key, r]));
+  return FEATURE_FLAGS.map((f) => {
+    const row = stored.get(f.key);
+    return {
+      key: f.key,
+      enabled: row ? row.enabled === 1 : null,
+      updatedAt: row?.updated_at ?? null,
+      updatedBy: row?.updated_by ?? null,
+    };
+  });
+}
+/**
+ * Změna vlastního override. Citlivá funkce vyžaduje confirm=true
+ * (stejně jako globální přepínač); bez něj vrátí
+ * { confirmationRequired: true } a nic nezmění. Neznámý klíč null.
+ */
+export function setFeatureFlagOverride(db, userId, key, enabled, actor, confirm = false) {
+  const f = byKey.get(key);
+  if (!f) return null;
+  const current = listFeatureFlagOverrides(db, userId).find((o) => o.key === key);
+  if (f.sensitive && confirm !== true) {
+    return { confirmationRequired: true, key, enabled: current.enabled };
+  }
+  db.prepare(`INSERT INTO feature_flag_overrides (user_id, key, enabled, updated_at, updated_by)
+    VALUES (?, ?, ?, datetime('now'), ?)
+    ON CONFLICT(user_id, key) DO UPDATE SET enabled=excluded.enabled,
+      updated_at=excluded.updated_at, updated_by=excluded.updated_by`)
+    .run(userId, key, enabled ? 1 : 0, actor ?? null);
+  return listFeatureFlagOverrides(db, userId).find((o) => o.key === key);
+}
+/**
+ * Čistá funkce: override enabled=true funkci zapne, false vypne,
+ * null (nebo chybějící klíč) globální stav nemění. Přijímá seznam
+ * z listFeatureFlagOverrides i prostou mapu {key: boolean|null}.
+ * safetyExit je na výstupu vždy false (viz komentář výše).
+ */
+export function applyAdminOverrides(flags, overrides) {
+  const byOverrideKey = new Map();
+  if (Array.isArray(overrides)) {
+    for (const o of overrides) {
+      if (o && typeof o.key === "string") byOverrideKey.set(o.key, o.enabled);
+    }
+  } else if (overrides && typeof overrides === "object") {
+    for (const [key, enabled] of Object.entries(overrides)) {
+      byOverrideKey.set(key, enabled);
+    }
+  }
+  const out = { ...flags };
+  for (const f of FEATURE_FLAGS) {
+    const enabled = byOverrideKey.get(f.key);
+    if (enabled === true) out[f.key] = true;
+    else if (enabled === false) out[f.key] = false;
+  }
+  out.safetyExit = false;
+  return out;
+}
+/**
+ * E-maily vlastníka, pro kterého se při prvním přihlášení založí
+ * seed „vše zapnuto“. Env ADMIN_UNLOCK_EMAILS (čárkou oddělené);
+ * výchozí je Jiřího účet. Prázdná hodnota seed výslovně vypne.
+ */
+export function adminUnlockEmails(env = process.env) {
+  const raw = env.ADMIN_UNLOCK_EMAILS;
+  const source = raw === undefined ? "sarji@seznam.cz" : raw;
+  return source.split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
+}
+/**
+ * Seed vlastníka: ověřený admin s e-mailem z ADMIN_UNLOCK_EMAILS
+ * a bez JEDINÉHO override řádku dostane všechny klíče enabled=true
+ * (vč. safetyExit uloženého true, účinně dál false). Vrací true,
+ * jen když seed proběhl. Jakmile řádky existují (i po vypnutí
+ * některé funkce), seed se nikdy neopakuje — vypnutí drží.
+ */
+export function ensureOwnerUnlockSeed(db, user, actor) {
+  if (!isAdminOverrideEligible(user)) return false;
+  const email = String(user.email ?? "").trim().toLowerCase();
+  if (!email || !adminUnlockEmails().includes(email)) return false;
+  const existing = db.prepare(
+    "SELECT COUNT(*) AS n FROM feature_flag_overrides WHERE user_id = ?",
+  ).get(user.id);
+  if (Number(existing.n) > 0) return false;
+  const insert = db.prepare(
+    `INSERT OR IGNORE INTO feature_flag_overrides
+       (user_id, key, enabled, updated_at, updated_by)
+     VALUES (?, ?, 1, datetime('now'), ?)`,
+  );
+  let inserted = 0;
+  for (const f of FEATURE_FLAGS) {
+    inserted += Number(insert.run(user.id, f.key, actor ?? null).changes);
+  }
+  // Souběžný seed: řádky založil druhý požadavek, audit jen jednou.
+  return inserted === FEATURE_FLAGS.length;
 }
 
 /**
@@ -210,19 +341,52 @@ async function refreshControl(fetchImpl, nowMs) {
   return false;
 }
 function normalizeOptions(options) {
-  if (typeof options === "function") return { fetchImpl: options, nowMs: Date.now() };
+  if (typeof options === "function") return { fetchImpl: options, nowMs: Date.now(), user: null };
   const now = options?.now;
   return {
     fetchImpl: options?.fetchImpl ?? fetch,
     nowMs: now instanceof Date ? now.getTime() : typeof now === "number" ? now : Date.now(),
+    // Přihlášený uživatel pro admin override (volitelný):
+    // { id, role, email, emailVerified }. Bez něj globální stav.
+    user: options?.user ?? null,
   };
 }
 /**
  * Účinné přepínače + metadata resolveru. Veřejná metadata
  * neobsahují adresy ani text chyby; detail pro admina přidá
  * volající z resolverAdminMeta().
+ *
+ * options.user (přihlášený účet) navíc uplatní admin override,
+ * ale jen pro ověřeného admina (isAdminOverrideEligible);
+ * výsledek pak nese adminOverride { active, keys }, kde active
+ * znamená „účet má vlastní override řádky“ a keys jsou klíče
+ * s override enabled=true, které jsou účinně zapnuté
+ * (safetyExit mezi nimi nikdy není). Pro anonyma, běžného
+ * i neověřeného uživatele active=false, keys=[] a platí
+ * globální stav místní AND Control beze změny.
  */
 export async function resolveFeatureFlags(db, options) {
+  const { user } = normalizeOptions(options);
+  const base = await resolveGlobalFeatureFlags(db, options);
+  if (!isAdminOverrideEligible(user)) {
+    return { ...base, adminOverride: { active: false, keys: [] } };
+  }
+  const overrides = listFeatureFlagOverrides(db, user.id);
+  const flags = applyAdminOverrides(base.flags, overrides);
+  const keys = overrides
+    .filter((o) => o.enabled === true && flags[o.key] === true)
+    .map((o) => o.key);
+  return {
+    flags,
+    resolver: base.resolver,
+    adminOverride: {
+      active: overrides.some((o) => o.enabled !== null),
+      keys,
+    },
+  };
+}
+/** Globální účinný stav bez admin override (místní AND Control). */
+async function resolveGlobalFeatureFlags(db, options) {
   const { fetchImpl, nowMs } = normalizeOptions(options);
   const local = getFeatureFlags(db);
   const bases = controlBaseUrls();
@@ -322,6 +486,7 @@ export async function fetchControlFlags(fetchImpl = fetch) {
 export async function getEffectiveFeatureFlags(db, options) {
   return (await resolveFeatureFlags(db, options)).flags;
 }
+/** Účinný stav jedné funkce; options.user nese admin override. */
 export async function isFeatureEnabledEffective(db, key, options) {
   if (!byKey.has(key)) return false;
   const { flags } = await resolveFeatureFlags(db, options);

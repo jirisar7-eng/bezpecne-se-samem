@@ -2,6 +2,7 @@ import { useState } from "react";
 import { assetUrl } from "../lib/assetUrl";
 import type { Scenario } from "../types";
 import CategoryIcon, { categoryKey } from "./CategoryIcon";
+import { useEscapeLayer } from "../lib/escapeMenu";
 
 interface Props {
   customScenarios: Scenario[];
@@ -19,6 +20,8 @@ interface Props {
 export default function CustomList({ customScenarios, onPlay, onCreate, onEdit, onDelete, onBack }: Props) {
   /* Smazání vlastní situace jen s potvrzením (1.18.9, P3). */
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  /* Escape menu (P3): Escape potvrzení smazání jen zruší. */
+  useEscapeLayer(confirmDeleteId !== null, () => setConfirmDeleteId(null));
   return (
     <div className="card">
       <h2>Vlastní situace</h2>

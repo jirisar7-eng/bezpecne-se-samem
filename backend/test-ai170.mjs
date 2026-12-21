@@ -42,7 +42,7 @@ const stub = http.createServer((req, res) => {
       return;
     }
     const reply =
-      stubMode === "badReply" ? "Pomoc už jede k vám." : "Dobře, pověz mi, co se stalo.";
+      stubMode === "badReply" ? "Pomoc už jede k vám." : "Dobře, rozumím. Děkuji, že jsi zavolal/a.";
     res.writeHead(200, { "content-type": "application/json" });
     res.end(JSON.stringify({ choices: [{ message: { content: reply } }] }));
   });
@@ -52,6 +52,8 @@ const stubPort = stub.address().port;
 
 const tmp = mkdtempSync(join(tmpdir(), "mz-backend-ai170-"));
 process.env.DATA_DIR = tmp;
+// Izolace od skutečného Controlu: flagy jen lokální (freeCall=false).
+process.env.CONTROL_BASE_URL = "";
 process.env.ADMIN_TOKEN = "test-admin-token-1234567890";
 process.env.CLOUDFLARE_API_TOKEN = "test-cloudflare-token";
 process.env.CLOUDFLARE_ACCOUNT_ID = "test-account-id";
@@ -93,7 +95,7 @@ let token = "";
 test("registrace + přihlášení pro testy 1.17.0", async () => {
   const reg = await req("/api/auth/register", {
     method: "POST",
-    body: JSON.stringify({ email: "rodic170@example.cz", password: "tajne-heslo-123", termsAccepted: true, termsVersion: "podminky-2026-12-14" }),
+    body: JSON.stringify({ email: "rodic170@example.cz", password: "tajne-heslo-123", termsAccepted: true, termsVersion: "podminky-2026-12-15" }),
   });
   assert.equal(reg.status, 201);
   token = reg.body.token;
@@ -115,6 +117,7 @@ async function aiChat(provider) {
     headers: auth(),
     body: JSON.stringify({
       provider,
+      scenarioId: "alergie", stepId: "co", optionIndex: 0,
       systemPrompt: "Jsi cvičný dispečer.",
       history: [{ role: "user", text: "Hoří u nás doma." }],
     }),
@@ -137,7 +140,7 @@ test("souhlas + /api/ai/chat cloudflare 200, model @cf/openai/gpt-oss-20b", asyn
   const chat = await aiChat("cloudflare");
   assert.equal(chat.status, 200);
   assert.equal(chat.body.ok, true);
-  assert.equal(chat.body.reply, "Dobře, pověz mi, co se stalo.");
+  assert.equal(chat.body.reply, "Dobře, rozumím. Děkuji, že jsi zavolal/a.");
   const parsed = JSON.parse(lastStubBody);
   assert.equal(parsed.model, "@cf/openai/gpt-oss-20b");
   assert.ok(lastStubPath.includes("/chat/completions"), "stub cesta je chat completions");

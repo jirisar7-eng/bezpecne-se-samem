@@ -1,6 +1,8 @@
 import { useState } from "react";
 import type { DecisionOption, DecisionStory } from "../../data/learning185";
 import { LEARNING_PRAISE } from "../../data/learning185";
+import { decisionStoryImage } from "../../data/decisionStoryImages";
+import { assetUrl } from "../../lib/assetUrl";
 import DecisionIcon from "./DecisionIcon";
 
 /** Písmena voleb (A–C) — stejně jako odpovědi v hovoru. */
@@ -143,9 +145,23 @@ export default function DecisionStoryDetail({ story, onBack }: Props) {
   const introText =
     nodeId === story.start && !chosen ? story.situation : node.text;
 
+  const image = decisionStoryImage(story.id);
+  const showImage = nodeId === story.start && !chosen && image;
+
   return (
     <div>
       {header(node.stage)}
+      {showImage && (
+        <div className="card" style={{ marginTop: 0, marginBottom: 12 }}>
+          <div className="spot-stage">
+            <img
+              className="spot-img"
+              src={assetUrl(image.src)}
+              alt={image.alt}
+            />
+          </div>
+        </div>
+      )}
       {introText && (
         <div className="card" style={{ marginTop: 0, marginBottom: 12 }}>
           <p style={{ margin: 0 }}>{introText}</p>

@@ -216,18 +216,18 @@ test("katalog 1.20.0: obsah bezpečných témat bez odborných postupů", () => 
   const textOf = (moduleId: string) =>
     JSON.stringify(LEARNING_MODULES.find((m) => m.id === moduleId));
   const counting = textOf("pocitani-a-tvary");
-  assert.match(counting, /Počítání a tvary/);
-  assert.match(counting, /Počítanie a tvary/);
+  assert.match(counting, /Čísla a tvary/);
+  assert.match(counting, /Čísla a tvary/);
   assert.match(counting, /trojúhelník/i);
   const seasons = textOf("rocni-obdobi-a-pocasi");
-  assert.match(seasons, /Roční období a počasí/);
-  assert.match(seasons, /Ročné obdobia a počasie/);
+  assert.match(seasons, /Příroda a počasí/);
+  assert.match(seasons, /Príroda a počasie/);
   assert.match(seasons, /pláštěnka|deštník/i);
   // Žádný postup pro bouřku/povodeň/horko — to vyžaduje revizi.
   assert.ok(!/bouřk|povodeň|blesk/i.test(seasons));
   const time = textOf("cas-a-denni-plan");
-  assert.match(time, /Čas a denní plán/);
-  assert.match(time, /Čas a denný plán/);
+  assert.match(time, /Můj den a hodiny/);
+  assert.match(time, /Môj deň a hodiny/);
   assert.match(time, /pondělí/i);
   assert.ok(!/odpočítáv|trest/i.test(time.replace(/tresty|trestů|odpočítávání|odpočítavanie/g, "")));
   // Obecné osoby a žádná pomoc na cestě ve všech modulech.

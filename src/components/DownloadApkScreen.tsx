@@ -56,9 +56,9 @@ export default function DownloadApkScreen({ onBack, language = "cs" }: Props) {
 
   return (
     <div className="card help">
-      <h2><IconMobile size={24} /> Aplikace pro Android (APK) 1.20.3 beta</h2>
+      <h2><IconMobile size={24} /> Aplikace pro Android (APK) 1.20.7 beta</h2>
       <p className="sub">
-        Android aplikace (APK) 1.20.3 je připravená jako beta/testovací verze — stejná aplikace jako web a PWA, jen zabalená pro Android.
+        Android aplikace (APK) 1.20.7 je připravená jako beta/testovací verze — stejná aplikace jako web a PWA, jen zabalená pro Android.
       </p>
       <p>
         Verze aplikace: {APP_VERSION}. Webová verze, PWA i APK mají stejný obsah a funkce; liší se jen rozložení podle zařízení. Aplikace nemá horní věkovou hranici.
@@ -105,7 +105,7 @@ export default function DownloadApkScreen({ onBack, language = "cs" }: Props) {
         Stará APK 1.18.7 má známé vážné vady, proto je stažená a nepoužívejte ji: ve slovenštině se mohla zaseknout, AI dispečer v ní mohl spadnout a mohla držet zastaralý uložený AI model.
       </p>
       <p>
-        Pokud máte APK 1.18.7 z dřívějška nainstalovanou, odinstalujte ji a používejte novou APK 1.20.3 beta, webovou verzi nebo PWA.
+        Pokud máte APK 1.18.7 z dřívějška nainstalovanou, odinstalujte ji a používejte novou APK 1.20.7 beta, webovou verzi nebo PWA.
       </p>
 
       <h3>Co v APK zatím nefunguje</h3>

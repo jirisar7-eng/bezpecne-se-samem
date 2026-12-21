@@ -27,6 +27,7 @@ const base = `http://127.0.0.1:${server.address().port}`;
 const dbPath = join(tmp, "maly-zachranar.db");
 
 test.after(() => {
+  server.closeAllConnections?.();
   server.close();
   rmSync(tmp, { recursive: true, force: true });
 });
@@ -184,7 +185,7 @@ test("záloha (VACUUM INTO) a obnova vrátí všechna data", async () => {
 test("purge smaže expirované sessions/tokeny a zapíše audit log", async () => {
   const d = openDb();
   try {
-    assert.equal(Number(d.prepare("PRAGMA user_version").get().user_version), 6); // 1.20.0 plná synchronizace
+    assert.equal(Number(d.prepare("PRAGMA user_version").get().user_version), 17); // 17 = šablony odpovědí podpory
     d.prepare("INSERT INTO users (email, password_hash) VALUES (?, ?)").run("purge@test.local", "x");
     const uid = d.prepare("SELECT id FROM users WHERE email = ?").get("purge@test.local").id;
     d.prepare("INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, datetime('now', '-1 day'))").run("old-session", uid);

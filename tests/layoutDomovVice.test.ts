@@ -17,7 +17,7 @@ test("Domov: kompaktní mřížka 2 sloupců, bez duplicit, odlišné ikony", ()
   assert.ok(home.includes("home-tile-badge"), "doporučený modul má štítek Pokračovat");
   assert.ok(!home.includes("home-continue-card"), "samostatná karta pokračování je duplicita");
   assert.ok(
-    !home.includes("První věta, domov, emoce"),
+    !home.includes("Co řeknu dispečerovi, domov, pocity"),
     "přehled modulů nesmí znovu vyjmenovávat moduly (duplicita První věty)",
   );
   // Můj tahák a Více jsou ve spodní navigaci, ne jako karty Domova.

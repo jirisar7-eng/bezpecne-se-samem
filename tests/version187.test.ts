@@ -127,7 +127,7 @@ test("1.18.7 hlasy: reproduktor u odpovědí, AI hlas jen s Gemini klíčem, WAV
   const call = read("src/components/CallScreen.tsx");
   assert.ok(call.includes("opt-speaker"), "chybí reproduktor u odpovědi");
   assert.ok(call.includes("Přečíst odpověď:"), "reproduktor nemá popisek");
-  assert.equal(GEMINI_TTS_MODEL, "gemini-2.5-flash-preview-tts");
+  assert.equal(GEMINI_TTS_MODEL, "gemini-3.8-flash-tts");
   assert.ok(GEMINI_VOICES.female.length >= 10 && GEMINI_VOICES.male.length >= 10);
   const base = { ai: { apiKey: "" }, voice: { source: "ai", gender: "female", geminiVoice: "Kore", speed: "normal", tone: "calm" } } as unknown as Settings;
   assert.equal(hasGeminiKey(base), false);
@@ -214,8 +214,8 @@ test("1.18.7 slovenština: překlad, čísla beze změny, parita dat cs/sk", () 
 });
 
 test("1.18.7 opravy z živého testu a verze", () => {
-  assert.equal(APP_VERSION, "1.20.3");
-  assert.equal(APP_VERSION_LABEL, "1.20.3 beta");
+  assert.equal(APP_VERSION, "1.20.10");
+  assert.equal(APP_VERSION_LABEL, "1.20.10 beta");
   const intro = read("src/components/IntroScreen.tsx");
   assert.ok(!intro.includes("BETA · {APP_VERSION_LABEL}"), "odznak má zdvojené beta");
   const free = read("src/components/FreeCallScreen.tsx");
@@ -233,10 +233,10 @@ test("1.18.7 opravy z živého testu a verze", () => {
   const popalenina = read("src/data/scenarios/popalenina.ts");
   assert.ok(popalenina.includes("Chlaď popáleninu vlažnou vodou"), "popalenina: chybí pokyn podle větve");
   const apk = read("src/components/DownloadApkScreen.tsx");
-  assert.ok(apk.includes("APK) 1.20.3 beta"), "APK 1.18.7 se pořád nabízí");
+  assert.ok(apk.includes("APK) 1.20.7 beta"), "APK 1.18.7 se pořád nabízí");
   assert.ok(!apk.includes("1.18.7.apk") && apk.includes("checkApkUpdate"), "DownloadApkScreen: stažení jen přes serverové apkUrl, stará APK se nenabízí");
   const versionJson = JSON.parse(read("version.json")) as { version: string; versionCode: number; apkUrl?: string };
-  assert.equal(versionJson.version, "1.20.3");
-  assert.equal(versionJson.versionCode, 12007);
+  assert.equal(versionJson.version, "1.20.10");
+  assert.equal(versionJson.versionCode, 12014);
   assert.equal(versionJson.apkUrl, undefined, "version.json nabízí vadnou APK");
 });

@@ -178,7 +178,7 @@ test("SEC-022: přímé API — neověřený účet se souhlasem dostane 403 ema
       email: "neovereny1821@example.cz",
       password: "tajne-heslo-123",
       termsAccepted: true,
-      termsVersion: "podminky-2026-12-14",
+      termsVersion: "podminky-2026-12-15",
     }),
   });
   assert.equal(reg.status, 201);

@@ -14,16 +14,20 @@ import { FEATURE_DISABLED_MESSAGE, featureDisabledClassName } from "../lib/featu
 import { LEARNING_MODULES } from "../data/learningModules";
 import {
   LEARNING_MODE_CONFIGS,
+  canUseFreeCall,
   loadLearningProgress,
   localized,
   recommendNextActivity,
   type LearningMode,
 } from "../lib/learning";
 import type { AppLanguage } from "../types";
+import { isChristmasSeason } from "../lib/christmas";
 
 /**
  * Domov — kompaktní přehled (oprava layoutu po 1.20.3).
- * Učení je vidět přímo na Domově: naučné moduly jsou dlaždice
+ * Sekce Bezpečí a pomoc s Tréninkem tísňových hovorů je hned
+ * pod uvítáním (Jiří 14. 12. 2026), učení následuje pod ní:
+ * naučné moduly jsou dlaždice
  * v mřížce o 2 sloupcích na mobilu (dotyková plocha min.
  * 96 px, text min. 17 px), doporučený modul je zvýrazněný
  * štítkem „Pokračovat" na svém stálém místě — žádná samostatná
@@ -56,7 +60,7 @@ interface Props {
   onSocialStories: () => void;
   onWhichNumber: () => void;
   onLinkaBezpeci: () => void;
-  onLearning: (moduleId?: string) => void;
+  onLearning: (moduleId?: string, activityId?: string) => void;
 }
 
 /** Barva dlaždice modulu: měkké pozadí + sytá ikona, jen tokeny motivu. */
@@ -94,6 +98,10 @@ export default function HomeScreen(props: Props) {
   const recommendation = recommendNextActivity(modules, loadLearningProgress(profileId));
   const continueModuleId = recommendation?.moduleId ?? modules[0]?.id;
   const dignified = learningMode === "adult" || learningMode === "senior";
+  // Předškolní režim (P1-3 auditu): volný AI hovor i skutečné
+  // volání nedostupné bez ohledu na globální přepínač.
+  const preschool = learningMode === "preschool";
+  const freeCallAllowed = canUseFreeCall(learningMode, freeCallEnabled);
   const heroText = dignified
     ? "Bezpečí a nové věci vlastním tempem."
     : learningMode === "preschool"
@@ -111,76 +119,12 @@ export default function HomeScreen(props: Props) {
       </div>
 
       <div className="home-hero">
-        <SamMascot width={48} />
+        {!dignified && <SamMascot width={48} />}
         <div className="home-hero-text">
-          <h2>Ahoj! Já jsem Sam.</h2>
+          <h2>{dignified ? "Vítejte." : "Ahoj! Já jsem Sam."}</h2>
           <p>{heroText}</p>
         </div>
       </div>
-
-      <section className="home-section" aria-label="Pokračovat v učení">
-        <div className="home-section-head">
-          <h3 className="home-section-title">Pokračovat v učení</h3>
-          <span className="home-section-meta">
-            {profileName ? `${profileName} · ` : ""}
-            {localized(modeConfig.label, language)}
-          </span>
-        </div>
-        <div className="home-grid home-grid-modules">
-          {modules.map((module) => {
-            const isContinue = module.id === continueModuleId;
-            const colors = MODULE_TILE_COLORS[module.id] ?? {
-              bg: "var(--blue-soft)",
-              fg: "var(--icon-safety)",
-            };
-            const title = localized(module.title, language);
-            return (
-              <button
-                key={module.id}
-                type="button"
-                className={`home-tile${isContinue ? " is-continue" : ""}`}
-                aria-label={
-                  isContinue
-                    ? `${title} — ${language === "sk" ? "Pokračovať" : "Pokračovat"}`
-                    : undefined
-                }
-                onClick={() => onLearning(module.id)}
-              >
-                <span
-                  className="home-tile-ico"
-                  style={{ background: isContinue ? "var(--surface)" : colors.bg, color: colors.fg }}
-                  aria-hidden="true"
-                >
-                  <ModuleIcon id={module.id} size={26} />
-                </span>
-                <span className="home-tile-title" data-no-translate>
-                  {title}
-                </span>
-                {isContinue && <span className="home-tile-badge">Pokračovat</span>}
-              </button>
-            );
-          })}
-        </div>
-        {modeConfig.withAdult && (
-          <p className="home-tile-note">
-            Společně s dospělým, bez AI a bez skutečného volání
-          </p>
-        )}
-        <button type="button" className="home-overview" onClick={() => onLearning()}>
-          <span
-            className="home-tile-ico"
-            style={{ background: "var(--blue-soft)", color: "var(--icon-safety)" }}
-            aria-hidden="true"
-          >
-            <IconBook size={24} />
-          </span>
-          <span className="home-overview-text">
-            Naučné moduly a světy
-            <small className="home-overview-sub">Všechny světy a témata</small>
-          </span>
-          <span className="chev" aria-hidden="true">›</span>
-        </button>
-      </section>
 
       <section className="home-section" aria-label="Bezpečí a pomoc">
         <h3 className="home-section-title">Bezpečí a pomoc</h3>
@@ -193,14 +137,14 @@ export default function HomeScreen(props: Props) {
             >
               <IconShield size={26} />
             </span>
-            <span className="home-tile-title">Situace k tréninku</span>
+            <span className="home-tile-title">Trénink tísňových hovorů</span>
           </button>
           <button
             type="button"
-            className={`home-tile ${featureDisabledClassName(freeCallEnabled)}`.trim()}
-            disabled={!freeCallEnabled}
-            aria-disabled={!freeCallEnabled || undefined}
-            aria-describedby={!freeCallEnabled ? "home-freecall-disabled" : undefined}
+            className={`home-tile ${featureDisabledClassName(freeCallAllowed)}`.trim()}
+            disabled={!freeCallAllowed}
+            aria-disabled={!freeCallAllowed || undefined}
+            aria-describedby={!freeCallAllowed ? "home-freecall-disabled" : undefined}
             onClick={aiReady ? onFreeCall : onAiSettings}
           >
             <span
@@ -236,12 +180,14 @@ export default function HomeScreen(props: Props) {
             <span className="home-tile-title">Najdi nebezpečí</span>
           </button>
         </div>
-        {!freeCallEnabled ? (
+        {!freeCallAllowed ? (
           <p
             className="home-tile-note feature-disabled-note"
             id="home-freecall-disabled"
           >
-            {FEATURE_DISABLED_MESSAGE}
+            {preschool
+              ? "Volný AI hovor a skutečné volání jsou v předškolním režimu vypnuté — společně s dospělým."
+              : FEATURE_DISABLED_MESSAGE}
           </p>
         ) : (
           !aiReady && (
@@ -250,6 +196,91 @@ export default function HomeScreen(props: Props) {
             </p>
           )
         )}
+      </section>
+
+
+      {isChristmasSeason() && (
+        <section className="home-christmas-safety" aria-label={language === "sk" ? "Vianočné bezpečie" : "Vánoční bezpečí"}>
+          <h3>{language === "sk" ? "Vianoce a bezpečie pri sviečke" : "Vánoce a bezpečí u svíčky"}</h3>
+          <p>
+            {language === "sk"
+              ? "Sviečku zapaľuje a zhasína len niekto dospelý. Plameň patrí ďaleko od papiera, záclon a ozdôb a horiaca sviečka nikdy nezostáva bez dozoru."
+              : "Svíčku zapaluje a zhasíná jen někdo dospělý. Plamen patří daleko od papíru, záclon a ozdob a hořící svíčka nikdy nezůstává bez dozoru."}
+          </p>
+          <p>
+            {language === "sk"
+              ? "Keď niečo dymí alebo horí, choď ďalej a zavolaj niekoho dospelého. Z bezpečného miesta môžeš volať 150 alebo 112."
+              : "Když něco kouří nebo hoří, jdi dál a zavolej někoho dospělého. Z bezpečného místa můžeš volat 150 nebo 112."}
+          </p>
+        </section>
+      )}
+
+      <section className="home-section" aria-label="Pokračovat v učení">
+        <div className="home-section-head">
+          <h3 className="home-section-title">Pokračovat v učení</h3>
+          <span className="home-section-meta">
+            {profileName ? `${profileName} · ` : ""}
+            {localized(modeConfig.label, language)}
+          </span>
+        </div>
+        <div className="home-grid home-grid-modules">
+          {modules.map((module) => {
+            const isContinue = module.id === continueModuleId;
+            const colors = MODULE_TILE_COLORS[module.id] ?? {
+              bg: "var(--blue-soft)",
+              fg: "var(--icon-safety)",
+            };
+            const title = localized(module.title, language);
+            return (
+              <button
+                key={module.id}
+                type="button"
+                className={`home-tile${isContinue ? " is-continue" : ""}`}
+                aria-label={
+                  isContinue
+                    ? `${title} — ${language === "sk" ? "Pokračovať" : "Pokračovat"}`
+                    : undefined
+                }
+                onClick={() =>
+                  isContinue && recommendation
+                    ? onLearning(recommendation.moduleId, recommendation.activityId)
+                    : onLearning(module.id)
+                }
+              >
+                <span
+                  className="home-tile-ico"
+                  style={{ background: isContinue ? "var(--surface)" : colors.bg, color: colors.fg }}
+                  aria-hidden="true"
+                >
+                  <ModuleIcon id={module.id} size={26} />
+                </span>
+                <span className="home-tile-title" data-no-translate>
+                  {title}
+                </span>
+                {isContinue && <span className="home-tile-badge">Pokračovat</span>}
+              </button>
+            );
+          })}
+        </div>
+        {modeConfig.withAdult && (
+          <p className="home-tile-note">
+            Společně s dospělým, bez AI a bez skutečného volání
+          </p>
+        )}
+        <button type="button" className="home-overview" onClick={() => onLearning()}>
+          <span
+            className="home-tile-ico"
+            style={{ background: "var(--blue-soft)", color: "var(--icon-safety)" }}
+            aria-hidden="true"
+          >
+            <IconBook size={24} />
+          </span>
+          <span className="home-overview-text">
+            Naučné moduly a světy
+            <small className="home-overview-sub">Všechny světy a témata</small>
+          </span>
+          <span className="chev" aria-hidden="true">›</span>
+        </button>
       </section>
 
       <section className="home-section" aria-label="Příběhy a moje věci">
@@ -293,7 +324,7 @@ export default function HomeScreen(props: Props) {
             >
               <IconStar size={26} />
             </span>
-            <span className="home-tile-title">Pokrok a hvězdičky</span>
+            <span className="home-tile-title">{dignified ? "Pokrok" : "Pokrok a hvězdičky"}</span>
           </button>
         </div>
       </section>

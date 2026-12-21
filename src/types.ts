@@ -140,9 +140,9 @@ export type AvatarId = "sam" | "ema" | "hasik" | "zdravotnice" | "kocour" | "rob
 
 export const AVATARS: Record<AvatarId, { file: string; label: string }> = {
   sam: { file: "images/sam-operator.webp", label: "Sam Záchranář" },
-  ema: { file: "avatars/ema.svg", label: "Ema Záchranářka" },
-  hasik: { file: "avatars/hasik.svg", label: "Hasič Tom" },
-  zdravotnice: { file: "avatars/zdravotnice.svg", label: "Zdravotnice Lucka" },
+  ema: { file: "avatars/ema.webp", label: "Policistka Ema" },
+  hasik: { file: "avatars/tom.webp", label: "Hasič Tom" },
+  zdravotnice: { file: "avatars/lucka.webp", label: "Zdravotnice Lucka" },
   kocour: { file: "avatars/kocour.svg", label: "Kocour Míca" },
   robot: { file: "avatars/robot.svg", label: "Robot Robík" },
 };
@@ -170,6 +170,8 @@ export interface ChildProfile {
   audience?: Audience;
   /** Režim podle potřeb (1.20.0): předškolní/školní/jednoduchý/dospělý/senior. */
   learningMode?: "preschool" | "school" | "simple" | "adult" | "senior";
+  /** Věková kategorie z prvního spuštění; nastavuje režim, vzhled a tón. */
+  ageCategory?: "preschool" | "school" | "adult" | "senior";
   street: string;
   houseNumber: string;
   city: string;
@@ -359,7 +361,7 @@ export type Screen =
   | { name: "decisionDetail"; storyId: string }
   | { name: "socialStories" }
   | { name: "socialDetail"; storyId: string }
-  | { name: "learning"; moduleId?: string };
+  | { name: "learning"; moduleId?: string; activityId?: string };
 
 export interface StepResult {
   ok: boolean;

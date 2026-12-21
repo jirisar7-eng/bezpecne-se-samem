@@ -135,7 +135,7 @@ export const DUSI_SE: Scenario = {
   id: "dusi-se",
   seq: 11,
   icon: "😮‍💨",
-  illustration: "illustrations/choking.svg",
+  illustration: "images/scenar-duseni.webp",
   safetyBefore: "Zůstaň u něj a mluv na něj.",
   safetyAfter: "Zůstaň u něj a nech telefon zapnutý — dispečer může volat zpátky.",
   category: "zdravi",

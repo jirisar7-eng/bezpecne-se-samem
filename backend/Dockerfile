@@ -8,7 +8,7 @@ FROM node:22-alpine
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
-COPY server.mjs test-*.mjs ./
+COPY server.mjs test-*.mjs verze-sluzeb.json ./
 COPY server ./server
 COPY scripts ./scripts
 ENV NODE_ENV=production PORT=3001 HOST=0.0.0.0 DATA_DIR=/data

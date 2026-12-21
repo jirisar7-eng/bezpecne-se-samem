@@ -13,6 +13,7 @@ import {
 } from "../lib/parentPin";
 import { fetchMe, loginParent } from "../lib/serverAi";
 import { clearAllData } from "../lib/localData";
+import { useEscapeLayer } from "../lib/escapeMenu";
 
 /**
  * Rodičovský PIN na sekci „Více" (1.18.0) — jedna obrazovka = jedno
@@ -102,6 +103,9 @@ export default function ParentPinScreen({ mode, apiBase, onSuccess, onBack }: Pr
   const [lockedSeconds, setLockedSeconds] = useState(() => lockoutSecondsLeft());
   const [email, setEmail] = useState("");
   const [confirmWipe, setConfirmWipe] = useState(false);
+  /* Escape menu (P3): Escape nejdřív zruší potvrzení smazání dat
+     (vrstva nad PIN obrazovkou), teprve další Escape zavře PIN. */
+  useEscapeLayer(confirmWipe, () => setConfirmWipe(false));
   const [password, setPassword] = useState("");
 
   /* Odpočet pauzy po 5 špatných pokusech — po vypršení jde zadávat znovu. */

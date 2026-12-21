@@ -39,7 +39,7 @@ test("1.16.0: dispatcher aiProviders existuje a zná správné modely a endpoint
   assert.ok(providers.includes("X-Title"), "aiProviders: chybí X-Title pro OpenRouter");
   // Model, který v oficiálním katalogu není, se nesmí použít.
   assert.ok(!providers.includes("qwen/qwen3-32b"), "aiProviders: používá neexistující model qwen/qwen3-32b");
-  assert.ok(!providers.includes("qwen/qwen3.8-27b"), "aiProviders: používá Preview model qwen3.8-27b");
+  assert.ok(!providers.includes("\"qwen/qwen3.8-27b\""), "aiProviders: používá Preview model qwen3.8-27b (Cloudflare @cf/qwen/qwen3.8-27b je jiný model)");
 });
 
 test("1.16.0: hovory jdou přes askAiSmart, ne přímo přes askGemini", () => {
@@ -154,9 +154,51 @@ test("1.18.6: backend zrcadlo 1.18.6 — moduly, endpointy a zrcadlo v PWA backe
   );
   assert.ok(chatgpt.includes("dynamic_agent_client"), "chatgpt.mjs: chybí dynamic_agent_client");
   assert.ok(chatgpt.includes("chatgpt.tokens.use.direct"), "chatgpt.mjs: chybí scope plan usage");
-  const pkg = JSON.parse(read("backend/package.json")) as { version: string };
-  // Backend zrcadlo má vlastní verzi (1.18.8 web ji nemění).
-  assert.equal(pkg.version, "1.20.3");
+  const pkg = JSON.parse(read("backend/package.json")) as { version: string; versionCode: number };
+  // Samostatné verze služeb (schváleno Jiřím 15. 12. 2026): každá
+  // služba má vlastní verzi, test hlídá kompatibilitu podle
+  // manifestu verze-sluzeb.json, ne shodu čísel napříč službami.
+  const manifest = JSON.parse(read("verze-sluzeb.json")) as {
+    sluzby: Record<string, { verze: string; versionCode?: number }>;
+    kompatibilita: Record<string, string>;
+  };
+  const parse = (v: string) => v.split(".").map(Number);
+  const cmp = (a: string, b: string) => {
+    const [x, y] = [parse(a), parse(b)];
+    for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] - y[i];
+    return 0;
+  };
+  const inRange = (v: string, range: string) =>
+    range.split(" ").every((part) => {
+      if (part.startsWith(">=")) return cmp(v, part.slice(2)) >= 0;
+      if (part.startsWith("<=")) return cmp(v, part.slice(2)) <= 0;
+      if (part.startsWith(">")) return cmp(v, part.slice(1)) > 0;
+      if (part.startsWith("<")) return cmp(v, part.slice(1)) < 0;
+      return cmp(v, part) === 0;
+    });
+  // Verze uvnitř služby musí sedět s manifestem.
+  assert.equal(pkg.version, manifest.sluzby.backend.verze, "backend/package.json nesedí s manifestem");
+  const appPkg = JSON.parse(read("package.json")) as { version: string };
+  assert.equal(appPkg.version, manifest.sluzby.aplikace.verze, "package.json aplikace nesedí s manifestem");
+  const versionTs = read("src/data/version.ts");
+  assert.ok(versionTs.includes(`APP_VERSION = "${manifest.sluzby.aplikace.verze}"`), "APP_VERSION nesedí s manifestem");
+  // Záložní versionCode backendu patří aplikaci.
+  assert.equal(pkg.versionCode, manifest.sluzby.aplikace.versionCode, "backend versionCode nesedí s aplikací v manifestu");
+  // Kombinace služeb je kompatibilní: verze každé služby leží
+  // v rozsahu ostatních.
+  for (const [name, svc] of Object.entries(manifest.sluzby)) {
+    for (const [other, range] of Object.entries(manifest.kompatibilita)) {
+      if (other === "poznamka" || other === name) continue;
+      assert.ok(inRange(svc.verze, range), `${name} ${svc.verze} mimo rozsah kompatibility ${other} (${range})`);
+    }
+  }
+  // Kopie manifestu v backendu a prezentaci jsou bajtově stejné.
+  assert.equal(read("backend/verze-sluzeb.json"), read("verze-sluzeb.json"), "backend kopie manifestu se liší");
+  assert.equal(read("prezentace/verze-sluzeb.json"), read("verze-sluzeb.json"), "prezentace kopie manifestu se liší");
+  // Web uvádí vlastní verzi v hlavičce CZ i SK.
+  for (const p of ["prezentace/index.html", "prezentace/sk/index.html"]) {
+    assert.ok(read(p).includes(`web ${manifest.sluzby.web.verze} beta`), `${p}: štítek verze webu nesedí s manifestem`);
+  }
   const env = read("backend/.env.example");
   for (const name of ["GROQ_API_KEY", "CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_TOKEN", "NVIDIA_API_KEY", "OPENROUTER_API_KEY", "GEMINI_API_KEY", "CHATGPT_REDIRECT_URI", "CHATGPT_TOKEN_KEY"]) {
     assert.ok(env.includes(name), `.env.example: chybí ${name}`);
@@ -171,4 +213,25 @@ test("1.18.6: backend zrcadlo 1.18.6 — moduly, endpointy a zrcadlo v PWA backe
   assert.ok(!readme.includes("/home/uadmin"), "README: obsahuje cestu na VPS");
   assert.ok(!readme.includes("VPS"), "README: obsahuje termín VPS");
   assert.ok(!readme.includes("`tatovacesta`"), "README: obsahuje hostname VPS");
+});
+
+test("verze služeb: manifest kompatibility sedí s aplikací a webem (15. 12. 2026)", () => {
+  const manifest = JSON.parse(read("verze-sluzeb.json")) as {
+    sluzby: Record<string, { verze: string; versionCode?: number }>;
+    kompatibilita: Record<string, string>;
+  };
+  for (const name of ["aplikace", "backend", "control", "web"]) {
+    assert.ok(manifest.sluzby[name]?.verze, `manifest: chybí služba ${name}`);
+    assert.ok(manifest.kompatibilita[name], `manifest: chybí rozsah kompatibility ${name}`);
+  }
+  const appPkg = JSON.parse(read("package.json")) as { version: string };
+  assert.equal(appPkg.version, manifest.sluzby.aplikace.verze);
+  const versionJson = JSON.parse(read("version.json")) as { version: string; versionCode: number };
+  assert.equal(versionJson.version, manifest.sluzby.aplikace.verze);
+  assert.equal(versionJson.versionCode, manifest.sluzby.aplikace.versionCode);
+  assert.equal(read("prezentace/verze-sluzeb.json"), read("verze-sluzeb.json"));
+  for (const p of ["prezentace/index.html", "prezentace/sk/index.html"]) {
+    assert.ok(read(p).includes(`web ${manifest.sluzby.web.verze} beta`), `${p}: štítek verze webu nesedí`);
+  }
+  assert.ok(existsSync(join(root, "docs", "verze-sluzeb.md")), "chybí docs/verze-sluzeb.md");
 });

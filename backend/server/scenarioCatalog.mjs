@@ -1423,9 +1423,9 @@ export const APPROVED_REPLIES = {
       "To nevadí. Řekni mi, co se děje, a poradím ti jinak."
     ],
     "zmena": [
-      "Výborně. Nech ho zapnutý.",
-      "To nevadí. Zůstaň na místě a řekni to někomu dospělému.",
-      "To nevadí. Podívej se, jestli telefon svítí."
+      "Dobře. Zůstaň na místě a zamávej na něj.",
+      "Dobře, že to říkáš. Zůstaň na místě, jsem tu s tebou.",
+      "To nevadí. Rozhlédni se pomalu kolem."
     ],
     "uklidneni": [
       "Výborně. Jsi statečný/á, že jsi zavolal/a.",

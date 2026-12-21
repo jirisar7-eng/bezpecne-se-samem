@@ -54,6 +54,10 @@ import {
 } from "./profiles";
 import { getSessionToken } from "./serverAi";
 import {
+  decideAdminAutoSync,
+  type FeatureFlagKey,
+} from "./featureFlags";
+import {
   fromSyncProgress,
   loadLearningProgressByProfile,
   mergeLearningProgressByProfile,
@@ -172,6 +176,13 @@ export interface SyncState {
    */
   coloringStamps: Record<string, { hash: string; updatedAt: string }>;
   coloringTombstones: Record<string, string>;
+  /**
+   * Účet, pro který uživatel synchronizaci na tomto zařízení
+   * ručně vypnul (odvolání souhlasu). Plná automatická
+   * synchronizace admin účtu (15. 12. 2026) ji pak sama znovu
+   * nezapne, dokud ji uživatel v nastavení nezapne ručně.
+   */
+  manuallyDisabledFor: string | null;
 }
 
 function nowIso(): string {
@@ -263,6 +274,7 @@ export function loadSyncState(): SyncState {
     uiStateUpdatedAt: null,
     coloringStamps: {},
     coloringTombstones: {},
+    manuallyDisabledFor: null,
   };
   try {
     const raw = localStorage.getItem(SYNC_STATE_KEY);
@@ -354,6 +366,10 @@ export function loadSyncState(): SyncState {
           : null,
       coloringStamps,
       coloringTombstones,
+      manuallyDisabledFor:
+        typeof parsed.manuallyDisabledFor === "string"
+          ? parsed.manuallyDisabledFor.slice(0, 320)
+          : null,
     };
   } catch {
     return fallback;
@@ -1310,16 +1326,66 @@ let syncTimer: number | undefined;
 let syncRunning = false;
 
 /**
+ * Plná automatická synchronizace jen pro admin účet (Jiří
+ * 15. 12. 2026): při aktivním osobním odemčení sync +
+ * extendedSync se synchronizace na zařízení sama zapne
+ * v režimu sloučení (bez ztráty, bez volby sloučit/server/
+ * zařízení) a hned se spustí vč. rozšířených dokumentů.
+ * Souhlas eviduje backend při nastavení účtu, klient ho tu
+ * nezakládá. Ruční vypnutí pro tentýž účet na tomto zařízení
+ * auto-zapnutí blokuje (SyncState.manuallyDisabledFor).
+ * V rámci jednoho běhu aplikace se pro účet spouští nejvýš
+ * jednou; další běhy obstará initAutoSync. Trezor se tu
+ * neodemyká — jeho synchronizace běží jen po odemčení frází
+ * na zařízení (lib/vaultSync, SettingsAccountVault).
+ */
+let adminAutoSyncStartedFor: string | null = null;
+
+export async function maybeEnableAdminAutoSync(
+  apiBase: string,
+  overrideKeys: FeatureFlagKey[],
+  flags: Record<FeatureFlagKey, boolean>,
+  accountEmail: string | null,
+): Promise<boolean> {
+  if (!getSessionToken()) return false;
+  const state = loadSyncState();
+  const email = accountEmail?.trim() || state.accountEmail;
+  const decision = decideAdminAutoSync({
+    overrideKeys,
+    flags,
+    accountEmail: email,
+    manuallyDisabledFor: state.manuallyDisabledFor,
+  });
+  if (!decision.enable) return false;
+  const startedKey = `${apiBase}|${email?.toLowerCase() ?? ""}`;
+  if (adminAutoSyncStartedFor === startedKey) return false;
+  adminAutoSyncStartedFor = startedKey;
+  state.enabled = true;
+  if (email) state.accountEmail = email;
+  saveSyncState(state);
+  await syncNow(apiBase, "merge", { extendedSync: decision.extendedSync });
+  return true;
+}
+
+/**
  * Automatická synchronizace na pozadí: při startu, návratu online,
  * návratu do popředí, po změně dat (debounce) a každých 15 minut.
- * Běží jen když je zapnutá a rodič je přihlášený.
+ * Běží jen když je zapnutá a rodič je přihlášený. Rozšířené
+ * dokumenty (coloring/ui_state) běží jen když účinný přepínač
+ * extendedSync drží zapnutý — předává se getterem, aby změna
+ * přepínačů platila bez reinicializace (15. 12. 2026).
  */
-export function initAutoSync(apiBase: string): () => void {
+export function initAutoSync(
+  apiBase: string,
+  options?: { extendedSync?: boolean } | (() => boolean),
+): () => void {
+  const extendedSyncNow = (): boolean =>
+    typeof options === "function" ? options() === true : options?.extendedSync === true;
   const run = () => {
     const state = loadSyncState();
     if (!state.enabled || !getSessionToken() || syncRunning) return;
     syncRunning = true;
-    void syncNow(apiBase).finally(() => {
+    void syncNow(apiBase, "merge", { extendedSync: extendedSyncNow() }).finally(() => {
       syncRunning = false;
     });
   };

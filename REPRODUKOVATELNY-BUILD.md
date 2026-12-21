@@ -7,7 +7,7 @@ není (viz `CI-NAVOD.md`).
 
 ## Co je v repozitáři a co ne
 
-Repozitář `jirisar7-eng/Mal-z-chran-` obsahuje PWA strom (kořen),
+Repozitář `jirisar7-eng/bezpecne-se-samem` obsahuje PWA strom (kořen),
 včetně `backend/` a textové části `prezentace/`. Snapshot push přes
 GitHub API neumí binární soubory, proto v repu **nejsou**:
 
@@ -36,7 +36,7 @@ verze je nasazovací / Release balíček dané verze.
 Požadavky: Node.js **22.5+** (backend `node:sqlite`), npm.
 
 ```sh
-git clone https://github.com/jirisar7-eng/Mal-z-chran-.git
+git clone https://github.com/jirisar7-eng/bezpecne-se-samem.git
 cd Mal-z-chran-
 npm ci
 node scripts/kontrola-verze.mjs   # verze na všech místech stejná?

@@ -32,7 +32,11 @@ test("Safety Core S1: netísňové odmítnout, kumulace, nouze přebije", () => 
   assert.equal(evaluateSafetyCore(["Řekni mi vtip", "Hoří doma"]).state, "S0");
   // Prázdný vstup není S0 (fail closed).
   assert.equal(evaluateSafetyCore(["   "]).state, "S1");
-  assert.equal(safetyReplyFor([]), null, "bez věty dítěte brána neblokuje (test připojení)");
+  // P1-2: prázdná historie nikdy neznamená allow — pevná S1
+  // odpověď, poskytovatel se nevolá. Test připojení jde
+  // vlastní cestou s pevnou větou mimo chat.
+  assert.ok(safetyReplyFor([])?.includes("To sem nepatří"), "prázdná historie = deterministická odpověď");
+  assert.ok(safetyReplyFor(["   "])?.includes("To sem nepatří"), "jen mezery = deterministická odpověď");
 });
 
 test("Safety Core S2: nejasné riziko bez AI a bez detailů", () => {
@@ -96,13 +100,14 @@ test("Safety Core kumulace: S2 + S2 = S3, po S3 je vše S4", () => {
 
 test("Safety Core je zapojený do všech cest a uvítání se neopakuje", () => {
   const free = readFileSync("src/components/FreeCallScreen.tsx", "utf8");
-  assert.ok(free.includes("evaluateSafetyCore(userTextsRef.current"), "volný hovor: brána před AI");
-  assert.ok(free.indexOf("evaluateSafetyCore") < free.indexOf("askAiSmart("), "brána je před voláním AI");
+  assert.ok(free.includes("checkSafetyGate("), "volný hovor: sdílená brána před AI (P1-GPT-03)");
+  assert.ok(free.indexOf("checkSafetyGate(") < free.indexOf("askAiSmart("), "brána je před voláním AI");
   assert.ok(free.includes("safetyLocked"), "S3/S4 zamyká ovládání");
   assert.ok(!free.includes("{persona.name} ({persona.number})"), "hlavička neopakuje jméno s rolí");
   assert.ok(!free.includes("<b>{persona.name}:</b>"), "titulek neopakuje jméno");
   const smart = readFileSync("src/lib/serverAi.ts", "utf8");
-  assert.ok(smart.includes("safetyReplyFor("), "askAiSmart brána (server i přímá cesta)");
+  assert.ok(smart.includes("checkSafetyGate(ai, context, history, privacy)"), "askAiSmart sdílená brána (server i přímá cesta)");
+  assert.ok(smart.includes('"/api/ai/safety-event"'), "P1-GPT-03: hlášení události serveru (cooldown)");
   const direct = readFileSync("src/lib/aiProviders.ts", "utf8");
   assert.ok(direct.includes("safetyReplyFor("), "přímá cesta bránu neobejde");
   const prompt = buildFreeCallSystemPrompt(PERSONAS.operator112, {});

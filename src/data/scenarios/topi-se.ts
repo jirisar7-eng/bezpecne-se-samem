@@ -135,7 +135,7 @@ export const TOPI_SE: Scenario = {
   id: "topi-se",
   seq: 12,
   icon: "🌊",
-  illustration: "illustrations/drowning.svg",
+  illustration: "images/spot/scenar-tonuti.webp",
   safetyBefore: "Do vody za ním nechoď. Zůstaň na břehu.",
   safetyAfter: "Zůstaň na břehu a nech telefon zapnutý — dispečer může volat zpátky.",
   category: "zdravi",

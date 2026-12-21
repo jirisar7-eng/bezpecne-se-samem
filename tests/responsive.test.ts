@@ -90,9 +90,9 @@ test("responsive: šířky kontejneru podle breakpointu", () => {
 
 test("1.18.6: verze všude 1.18.6 (beta), 1.18.5 zůstává v historii", () => {
   const pkg = JSON.parse(read("package.json")) as { version: string };
-  assert.equal(pkg.version, "1.20.3");
-  assert.ok(read("src/data/version.ts").includes('APP_VERSION = "1.20.3"'));
-  assert.ok(read("src/data/version.ts").includes('APP_VERSION_LABEL = "1.20.3 beta"'));
+  assert.equal(pkg.version, "1.20.10");
+  assert.ok(read("src/data/version.ts").includes('APP_VERSION = "1.20.10"'));
+  assert.ok(read("src/data/version.ts").includes('APP_VERSION_LABEL = "1.20.10 beta"'));
   assert.ok(read("src/data/changelog.ts").includes('version: "1.18.6 beta"'));
   assert.ok(read("src/data/changelog.ts").includes('version: "1.18.5 beta"'), "1.18.5 zůstává v changelogu");
   assert.ok(read("src/data/changelog.ts").includes('version: "1.18.4 beta"'), "1.18.4 zůstává v changelogu");

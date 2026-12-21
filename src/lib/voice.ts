@@ -1,7 +1,10 @@
 /**
  * Hlas předčítání (1.18.7) — systémový TTS zařízení, nebo AI hlas
- * (Gemini TTS, model gemini-2.5-flash-preview-tts, stejný API klíč
+ * (Gemini TTS, model gemini-3.8-flash-tts, stejný API klíč
  * jako AI dispečer). Groq TTS česky neumí, proto se nepoužívá.
+ * Starý gemini-2.5-flash-preview-tts končí 18. 12. 2026; nový
+ * model čte text doslovně (styl patří do speechMetadata.style)
+ * a unary odpověď vrací kompletní WAV, ne surové PCM.
  *
  * - AI hlas jen když je nastavený Gemini klíč; jinak volba v nastavení
  *   zašedlá s vysvětlením (hasGeminiKey).
@@ -9,8 +12,10 @@
  *   se generují jednou a ukládají do mezipaměti v IndexedDB
  *   (klíč = jazyk+hlas+rychlost+tón+text); živě se generuje jen
  *   volný hovor (cache: false).
- * - Gemini TTS vrací PCM 24 kHz (16bit mono) — obalí se do WAV.
- * - Při offline/chybě/limitu tichý fallback na systémový TTS.
+ * - Gemini TTS vrací kompletní WAV 24 kHz (16bit mono); surové
+ *   PCM (kdyby přišlo) se do WAV obalí jako pojistka.
+ * - Při chybě primárního modelu záloha gemini-3.8-flash-lite-tts,
+ *   při offline/chybě/limitu obou tichý fallback na systémový TTS.
  * - Klíč se posílá jen v hlavičce x-goog-api-key, nikdy do URL/logů.
  */
 
@@ -20,7 +25,9 @@ import { pickVoiceForLanguage, speakSystem, stopSpeaking } from "./tts";
 import { DEFAULT_VOICE_SETTINGS } from "../types";
 import type { AppLanguage, Settings, VoiceSettings } from "../types";
 
-export const GEMINI_TTS_MODEL = "gemini-2.5-flash-preview-tts";
+export const GEMINI_TTS_MODEL = "gemini-3.8-flash-tts";
+/** Záložní model se stejným schématem požadavku (chyba/limit primárního). */
+export const GEMINI_TTS_FALLBACK_MODEL = "gemini-3.8-flash-lite-tts";
 const API_BASE = "https://generativelanguage.googleapis.com/v1beta/models";
 
 /** Nabídka hlasů Gemini (výběr z 30 hlasů modelu) podle pohlaví. */
@@ -99,12 +106,12 @@ const SPEED_PROMPT: Record<VoiceSettings["speed"], string> = {
 /** Stylový pokyn pro Gemini TTS (jazyk, tón, rychlost). */
 export function ttsStylePrompt(voice: VoiceSettings, language: AppLanguage | undefined): string {
   const langName = language === "sk" ? "slovensky" : "česky";
-  return `Přečti následující text ${langName}, ${TONE_PROMPT[voice.tone]}, ${SPEED_PROMPT[voice.speed]}:`;
+  return `Mluv ${langName}, ${TONE_PROMPT[voice.tone]}, ${SPEED_PROMPT[voice.speed]}, jako klidný dispečer tísňové linky při tréninku s dítětem.`;
 }
 
 /** Klíč mezipaměti zvuku pevného textu. */
 export function voiceCacheKey(text: string, voice: VoiceSettings, language: AppLanguage | undefined): string {
-  return [language ?? "cs", voice.geminiVoice, voice.speed, voice.tone, text].join("|");
+  return [GEMINI_TTS_MODEL, language ?? "cs", voice.geminiVoice, voice.speed, voice.tone, text].join("|");
 }
 
 /** Obalí PCM 16bit mono 24 kHz do WAV (ArrayBuffer). */
@@ -129,6 +136,21 @@ export function pcmToWav(pcm: Uint8Array, sampleRate = 24000): ArrayBuffer {
   view.setUint32(40, pcm.length, true);
   new Uint8Array(buffer, 44).set(pcm);
   return buffer;
+}
+
+/** Je to už kompletní WAV (RIFF/WAVE)? Nový model ho vrací celý. */
+export function isWavBytes(bytes: Uint8Array): boolean {
+  return (
+    bytes.length > 44 &&
+    bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46 &&
+    bytes[8] === 0x57 && bytes[9] === 0x41 && bytes[10] === 0x56 && bytes[11] === 0x45
+  );
+}
+
+/** Zvuk z API → WAV: kompletní WAV nechá být, surové PCM obalí. */
+export function audioBytesToWav(bytes: Uint8Array): ArrayBuffer {
+  if (isWavBytes(bytes)) return bytes.slice().buffer as ArrayBuffer;
+  return pcmToWav(bytes);
 }
 
 function base64ToBytes(b64: string): Uint8Array {
@@ -182,7 +204,47 @@ export async function voiceCachePut(key: string, wav: ArrayBuffer): Promise<void
   }
 }
 
-/** Zavolá Gemini TTS a vrátí WAV. Při chybě vyhodí (volající spadne na systémový hlas). */
+/** Jeden pokus o Gemini TTS daným modelem; při chybě vyhodí. */
+async function fetchGeminiTtsWavModel(
+  model: string,
+  text: string,
+  voice: VoiceSettings,
+  language: AppLanguage | undefined,
+  apiKey: string,
+  fetchFn: typeof fetch,
+): Promise<ArrayBuffer> {
+  const res = await fetchFn(`${API_BASE}/${model}:generateContent`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+    signal: typeof AbortSignal !== "undefined" && "timeout" in AbortSignal ? AbortSignal.timeout(30000) : undefined,
+    body: JSON.stringify({
+      contents: [{
+        role: "user",
+        parts: [{ text, speechMetadata: { style: ttsStylePrompt(voice, language) } }],
+      }],
+      generationConfig: {
+        responseModalities: ["AUDIO"],
+        speechConfig: {
+          languageCode: speechLang(language),
+          voiceConfig: { voice: voice.geminiVoice },
+        },
+      },
+    }),
+  });
+  if (!res.ok) throw new Error(`Gemini TTS ${res.status}`);
+  const data = (await res.json()) as {
+    candidates?: { content?: { parts?: { inlineData?: { data?: string; mimeType?: string } }[] } }[];
+  };
+  const b64 = data.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data)?.inlineData?.data;
+  if (!b64) throw new Error("Gemini TTS bez zvuku");
+  return audioBytesToWav(base64ToBytes(b64));
+}
+
+/**
+ * Zavolá Gemini TTS a vrátí WAV. Primární model, při jeho chybě
+ * záložní Flash-Lite; když selžou oba, vyhodí a volající spadne
+ * na systémový hlas.
+ */
 export async function fetchGeminiTtsWav(
   text: string,
   voice: VoiceSettings,
@@ -190,26 +252,11 @@ export async function fetchGeminiTtsWav(
   apiKey: string,
   fetchFn: typeof fetch = fetch,
 ): Promise<ArrayBuffer> {
-  const res = await fetchFn(`${API_BASE}/${GEMINI_TTS_MODEL}:generateContent`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-    body: JSON.stringify({
-      contents: [{ parts: [{ text: `${ttsStylePrompt(voice, language)} ${text}` }] }],
-      generationConfig: {
-        responseModalities: ["AUDIO"],
-        speechConfig: {
-          voiceConfig: { prebuiltVoiceConfig: { voiceName: voice.geminiVoice } },
-        },
-      },
-    }),
-  });
-  if (!res.ok) throw new Error(`Gemini TTS ${res.status}`);
-  const data = (await res.json()) as {
-    candidates?: { content?: { parts?: { inlineData?: { data?: string } }[] } }[];
-  };
-  const b64 = data.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data)?.inlineData?.data;
-  if (!b64) throw new Error("Gemini TTS bez zvuku");
-  return pcmToWav(base64ToBytes(b64));
+  try {
+    return await fetchGeminiTtsWavModel(GEMINI_TTS_MODEL, text, voice, language, apiKey, fetchFn);
+  } catch {
+    return fetchGeminiTtsWavModel(GEMINI_TTS_FALLBACK_MODEL, text, voice, language, apiKey, fetchFn);
+  }
 }
 
 let currentAudio: HTMLAudioElement | null = null;

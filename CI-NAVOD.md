@@ -27,7 +27,7 @@ každé verzi (parita s PWA stromem).
 
 ## Jak ho přidat (GitHub web, asi 3 minuty)
 
-1. Otevři repozitář `jirisar7-eng/Mal-z-chran-` na GitHubu.
+1. Otevři repozitář `jirisar7-eng/bezpecne-se-samem` na GitHubu.
 2. Nahoře klikni na **Add file → Create new file**.
 3. Do pole s názvem souboru napiš přesně:
    `.github/workflows/test.yml`

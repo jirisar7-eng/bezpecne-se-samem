@@ -1,4 +1,6 @@
-# Bezpečně se Samem — backend (1.20.0)
+# Bezpečně se Samem — backend (lokálně připravená 1.20.9, produkce 1.20.7)
+
+Vlastní verze služby backend (samostatné verze služeb od 15. 12. 2026). Stav k 16. 12. 2026: **produkce** backend/web 1.20.7, Synthesis Control 1.20.8, aplikace/APK 1.20.4/12008. **Lokálně připravené a nenasazené** (etapy 1–7 a dnešní funkce, ke schválení): backend 1.20.9, Control 1.20.10, web 1.20.9, aplikace/APK 1.20.5/12009. Verdikt pro veřejnou betu **BLOCKED**; `freeCall` a `safetyExit` zůstávají vypnuté. Kombinaci a kompatibilitu říká manifest `verze-sluzeb.json`; `/api/version` vrací verzi backendu, verzi APK i verze všech služeb.
 
 Malý backend aplikace Bezpečně se Samem: anonymní statistiky, podněty
 rodičů, kontaktní tickety, účty rodičů (e-mail + heslo, passkey,
@@ -119,6 +121,29 @@ SQLite (vestavěný `node:sqlite`, žádná nativní závislost).
 | POST | `/api/feedback/:id/approve` / `/reject` | schválit / zamítnout podnět — jen admin |
 | DELETE | `/api/feedback/:id`, `/api/tickets/:id` | smazat — jen admin |
 | POST | `/api/admin/purge` | ruční spuštění retence — jen admin |
+| GET | `/api/web-blocks?lang=&page=` | veřejně publikované úpravy statického webu lišící se od výchozího textu |
+| GET | `/api/volunteer-admin/web-blocks` | bloky webu pro administraci (filtry lang/page/section/kind/status/q) |
+| PATCH | `/api/volunteer-admin/web-blocks/draft` | koncept bloku (`web.content.write`) |
+| POST | `/api/volunteer-admin/web-blocks/publish` / `/reject` / `/archive` / `/revert` | publikace/zamítnutí/archivace/vrácení revize (`web.content.publish`, nikdy autor) |
+| GET | `/api/volunteer-admin/web-blocks/revisions?key=` / `/preview` | revize a náhled bloku/stránky s koncepty |
+
+### Editovatelnost statického webu (schéma 14)
+
+Každý prvek statických stránek prezentace CZ+SK (vč. `tisk/`) je
+blok v `web_blocks` se stabilním klíčem `page:lang:selector:occurrence`
+a CSS selektorem pro prohlížeč. Registr
+`server/webBlocksRegistry.mjs` generuje
+`scripts/generate-web-blocks.mjs` ze statického HTML (nadpisy,
+odstavce, odkazy/tlačítka, obrázky src+alt, navigace, patička, meta
+title/description); seed při startu je idempotentní
+(`INSERT OR IGNORE`), takže bez publikované úpravy web běží beze
+změny. Čtení v administraci vyžaduje `content.read` +
+`web.content.write`/`publish` (`app.*` nestačí). Právní stránky
+(podmínky, ochrana osobních údajů, cookies, provozovatel,
+e-smlouva dobrovolníka) smí upravovat a publikovat jen role admin
+s potvrzením `legalAck=true` a aktuální `termsVersion`; adresa
+chráněná před boty (`data-a`) v registru ani databázi není. Audit
+nikdy neobsahuje hodnoty bloků.
 
 Admin endpointy přijímají buď přihlášeného administrátora (role
 `admin`), nebo hlavičku `x-admin-token` pro správu z příkazové

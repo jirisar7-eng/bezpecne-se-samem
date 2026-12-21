@@ -36,14 +36,14 @@ test("veřejný klíč je Ed25519 JWK bez privátní části", async () => {
   assert.equal(r.body.publicKeyJwk.crv, "Ed25519");
   assert.equal(typeof r.body.publicKeyJwk.x, "string");
   assert.equal(r.body.publicKeyJwk.d, undefined);
-  assert.equal(SCHEMA_VERSION, 6);
+  assert.equal(SCHEMA_VERSION, 17); // šablony odpovědí podpory (ticket_reply_templates)
 });
 
 test("vydání i seznam jen pro admina, běžný uživatel 403, nepřihlášený 401", async () => {
   const body = JSON.stringify({ edition: "COMMUNITY", holderName: "Rodič" });
   assert.equal((await req("/api/admin/licenses", { method: "POST", body })).status, 401);
   assert.equal((await req("/api/admin/licenses")).status, 401);
-  const reg = await req("/api/auth/register", { method: "POST", body: JSON.stringify({ email: "rodic2@example.cz", password: "heslo12345", termsAccepted: true, termsVersion: "podminky-2026-12-14" }) });
+  const reg = await req("/api/auth/register", { method: "POST", body: JSON.stringify({ email: "rodic2@example.cz", password: "heslo12345", termsAccepted: true, termsVersion: "podminky-2026-12-15" }) });
   const auth = { authorization: `Bearer ${reg.body.token}` };
   assert.equal((await req("/api/admin/licenses", { method: "POST", headers: auth, body })).status, 403);
   assert.equal((await req("/api/admin/licenses", { headers: auth })).status, 403);

@@ -97,6 +97,7 @@ function confirmationMailsTo(email) {
 const tmp = mkdtempSync(join(tmpdir(), "mz-backend-volunteer-"));
 process.env.DATA_DIR = tmp;
 process.env.VOLUNTEER_IP_SECRET = "test-volunteer-secret";
+process.env.ADMIN_TOKEN = "test-admin-token-volunteer";
 
 const { createApp } = await import("./server.mjs");
 const app = createApp();
@@ -182,7 +183,10 @@ test("e-smlouva: přihlášení, souhlas, evidence, kopie, odvolání", async ()
     body: JSON.stringify({ consent: true, language: "cs", version, documentHash }),
   });
   assert.equal(accepted.status, 201, JSON.stringify(accepted.body));
-  assert.equal(accepted.body.agreement.active, true);
+  // Podání samo neaktivuje: čeká na schválení administrátorem.
+  assert.equal(accepted.body.agreement.status, "pending");
+  assert.equal(accepted.body.agreement.pending, true);
+  assert.equal(accepted.body.agreement.active, false);
   assert.equal(accepted.body.agreement.version, version);
   assert.equal(accepted.body.agreement.documentHash, documentHash);
   assert.ok(accepted.body.agreement.acceptedAt);
@@ -197,13 +201,15 @@ test("e-smlouva: přihlášení, souhlas, evidence, kopie, odvolání", async ()
   assert.ok(mails[0].text.includes(version));
   assert.ok(mails[0].text.includes(accepted.body.agreement.acceptedAt));
   assert.ok(mails[0].text.includes(documentHash));
+  assert.match(mails[0].text, /čeká na schválení/);
   assert.ok(mails[0].text.includes(
     "https://zachranar.tatovacesta.cz/e-smlouva-dobrovolnika.html"));
   assert.ok(!mails[0].text.includes("127.0.0.1"));
 
   // Stav e-smlouvy je vidět i v odpovědi účtu.
   const meActive = await req("/api/auth/me", { headers: auth });
-  assert.equal(meActive.body.volunteerAgreement.active, true);
+  assert.equal(meActive.body.volunteerAgreement.status, "pending");
+  assert.equal(meActive.body.volunteerAgreement.active, false);
   assert.equal(meActive.body.volunteerAgreement.version, version);
   assert.equal(meActive.body.volunteerAgreement.documentHash, documentHash);
   assert.equal(meActive.body.volunteerAgreement.acceptedAt,
@@ -227,9 +233,40 @@ test("e-smlouva: přihlášení, souhlas, evidence, kopie, odvolání", async ()
   assert.equal(again.body.emailSent, false);
   assert.equal(confirmationMailsTo("dobrovolnik@example.cz").length, 1);
 
+  // Schválení administrátorem (token): teprve pak aktivní,
+  // rozhodnutí přijde e-mailem a audit je bez důvodu/kontaktu.
+  const adminToken = { "x-admin-token": "test-admin-token-volunteer" };
+  const pendingList = await req("/api/volunteer-admin/agreements/pending",
+    { headers: adminToken });
+  assert.equal(pendingList.status, 200, JSON.stringify(pendingList.body));
+  const mine = pendingList.body.pending.find((x) => x.email === "dobrovolnik@example.cz");
+  assert.ok(mine, "čekající e-smlouva není v seznamu administrátora");
+  const approved = await req(
+    `/api/volunteer-admin/agreements/${mine.id}/approve`,
+    { method: "POST", headers: adminToken, body: "{}" });
+  assert.equal(approved.status, 200, JSON.stringify(approved.body));
+  assert.equal(approved.body.agreement.status, "approved");
+  assert.equal(approved.body.agreement.active, true);
+  assert.ok(approved.body.agreement.decidedAt);
+  assert.equal(approved.body.emailSent, true);
+  const decisionMails = capturedMail.map(decodeMail).filter(
+    (m) => m.rcpts.some((r) => r.includes("dobrovolnik@example.cz"))
+      && /schválena/.test(m.subject));
+  assert.equal(decisionMails.length, 1);
+  assert.match(decisionMails[0].text, /E-smlouva je nyní aktivní/);
+  // Druhé rozhodnutí o stejném záznamu nejde.
+  const againDecide = await req(
+    `/api/volunteer-admin/agreements/${mine.id}/approve`,
+    { method: "POST", headers: adminToken, body: "{}" });
+  assert.equal(againDecide.status, 409);
+  const meApproved = await req("/api/auth/me", { headers: auth });
+  assert.equal(meApproved.body.volunteerAgreement.active, true);
+  assert.equal(meApproved.body.volunteerAgreement.status, "approved");
+
   const txt = await req("/api/volunteer/agreement/copy.txt", { headers: auth });
   assert.equal(txt.status, 200);
   assert.match(txt.body, /E-SMLOUVA DOBROVOLNÍKA/);
+  assert.match(txt.body, /Stav schválení: schváleno administrátorem/);
   assert.match(txt.body, /dobrovolnik@example\.cz/);
 
   const pdfRes = await fetch(`${base}/api/volunteer/agreement/copy.pdf`, { headers: auth });
@@ -329,4 +366,119 @@ test("e-smlouva: bez SMTP mailer vrátí false, šablony CZ+SK", async () => {
   });
   assert.ok(cs.text.includes("advokát"));
   assert.ok(cs.text.includes("Nic není potřeba tisknout"));
+});
+
+test("e-smlouva: zamítnutí s důvodem, nové podání, odvolání čekající", async () => {
+  const token = await registerVerified("zamitnuty@example.cz");
+  const auth = { authorization: `Bearer ${token}` };
+  const docs = (await req("/api/volunteer/agreement", { headers: auth })).body.documents;
+  const accepted = await req("/api/volunteer/agreement/accept", {
+    method: "POST", headers: auth,
+    body: JSON.stringify({ consent: true, language: "cs",
+      version: docs.version, documentHash: docs.documentHash }),
+  });
+  assert.equal(accepted.body.agreement.status, "pending");
+  const adminToken = { "x-admin-token": "test-admin-token-volunteer" };
+  const id = accepted.body.agreement.id;
+
+  // Bez důvodu zamítnout nejde; bez admin oprávnění také ne.
+  const noReason = await req(`/api/volunteer-admin/agreements/${id}/reject`,
+    { method: "POST", headers: adminToken, body: "{}" });
+  assert.equal(noReason.status, 400);
+  assert.equal(noReason.body.code, "reason_required");
+  const noAdmin = await req(`/api/volunteer-admin/agreements/${id}/reject`,
+    { method: "POST", headers: auth, body: JSON.stringify({ reason: "x" }) });
+  assert.equal(noAdmin.status, 403);
+
+  const rejected = await req(`/api/volunteer-admin/agreements/${id}/reject`,
+    { method: "POST", headers: adminToken,
+      body: JSON.stringify({ reason: "Chybí domluvená oblast pomoci." }) });
+  assert.equal(rejected.status, 200, JSON.stringify(rejected.body));
+  assert.equal(rejected.body.agreement.status, "rejected");
+  assert.equal(rejected.body.agreement.active, false);
+  assert.equal(rejected.body.agreement.decisionReason,
+    "Chybí domluvená oblast pomoci.");
+  assert.equal(rejected.body.emailSent, true);
+  const mails = capturedMail.map(decodeMail).filter(
+    (m) => m.rcpts.some((r) => r.includes("zamitnuty@example.cz"))
+      && /zamítnuta/.test(m.subject));
+  assert.equal(mails.length, 1);
+  assert.match(mails[0].text, /Důvod zamítnutí: Chybí domluvená oblast pomoci\./);
+  assert.match(mails[0].text, /podat znovu/);
+
+  // Audit rozhodnutí neobsahuje důvod ani kontakt.
+  const db = new DatabaseSync(dbPath);
+  const audit = db.prepare(
+    "SELECT action, target, detail FROM admin_audit_log WHERE action LIKE 'volunteer.agreement.%'",
+  ).all();
+  assert.ok(audit.some((a) => a.action === "volunteer.agreement.reject"
+    && a.target === `agreement:${id}` && a.detail === "reason_recorded"));
+  assert.ok(!JSON.stringify(audit).includes("Chybí domluvená"));
+  assert.ok(!JSON.stringify(audit).includes("zamitnuty@example.cz"));
+  db.close();
+
+  // Po zamítnutí lze podat znovu; čekající jde odvolat.
+  const resubmitted = await req("/api/volunteer/agreement/accept", {
+    method: "POST", headers: auth,
+    body: JSON.stringify({ consent: true, language: "cs",
+      version: docs.version, documentHash: docs.documentHash }),
+  });
+  assert.equal(resubmitted.status, 201);
+  assert.equal(resubmitted.body.agreement.status, "pending");
+  assert.notEqual(resubmitted.body.agreement.id, id);
+  const revokedPending = await req("/api/volunteer/agreement/revoke",
+    { method: "POST", headers: auth, body: "{}" });
+  assert.equal(revokedPending.body.revoked, true);
+  assert.equal(revokedPending.body.agreement.active, false);
+  assert.ok(revokedPending.body.agreement.revokedAt);
+});
+
+test("migrace: existující e-smlouvy zůstanou schválené (grandfathered)", async () => {
+  const {
+    createVolunteerTables, getVolunteerAgreement,
+    isVolunteerAgreementVersionValid, volunteerDocuments,
+    VOLUNTEER_DOC_VERSION,
+  } = await import("./server/volunteer.mjs");
+  const db = new DatabaseSync(":memory:");
+  db.exec(`CREATE TABLE users (id INTEGER PRIMARY KEY, email TEXT);
+           INSERT INTO users VALUES (1, 'stary@example.cz'), (2, 'odvolany@example.cz');
+           CREATE TABLE volunteer_agreements (
+             id INTEGER PRIMARY KEY AUTOINCREMENT,
+             user_id INTEGER NOT NULL, doc_version TEXT NOT NULL,
+             language TEXT NOT NULL DEFAULT 'cs',
+             document_hash TEXT NOT NULL,
+             accepted_at TEXT NOT NULL DEFAULT (datetime('now')),
+             revoked_at TEXT, ip_hash TEXT);
+           INSERT INTO volunteer_agreements (user_id, doc_version, document_hash, accepted_at)
+             VALUES (1, '2026-12-14.1', '${"a".repeat(64)}', '2026-12-14 19:43:28');
+           INSERT INTO volunteer_agreements (user_id, doc_version, document_hash, accepted_at, revoked_at)
+             VALUES (2, '2026-12-14.1', '${"b".repeat(64)}', '2026-12-14 10:00:00', '2026-12-14 11:00:00');`);
+  createVolunteerTables(db);
+  const old = getVolunteerAgreement(db, 1);
+  assert.equal(old.status, "approved");
+  assert.equal(old.active, true);
+  assert.equal(old.decidedAt, "2026-12-14 19:43:28");
+  // Grandfathered verze .1 platí i pro roli po zvýšení na .2.
+  assert.equal(old.grandfathered, true);
+  assert.equal(isVolunteerAgreementVersionValid(old), true);
+  assert.equal(VOLUNTEER_DOC_VERSION, "2026-12-14.2");
+  const docsCs = volunteerDocuments("cs");
+  assert.ok(docsCs.agreement.includes("9. Schválení spolupráce"));
+  assert.ok(docsCs.agreement.includes("samo nezakládá dobrovolnickou spolupráci"));
+  assert.ok(docsCs.codex.includes("11. Schválení"));
+  const docsSk = volunteerDocuments("sk");
+  assert.ok(docsSk.agreement.includes("9. Schválenie spolupráce"));
+  assert.ok(docsSk.agreement.includes("samo nezakladá dobrovoľnícku spoluprácu"));
+  // Neschválená stará verze pro roli neplatí.
+  assert.equal(isVolunteerAgreementVersionValid(
+    { version: "2026-12-14.1", status: "approved", grandfathered: false }), false);
+  assert.equal(isVolunteerAgreementVersionValid(
+    { version: "2026-12-14.2", status: "approved", grandfathered: false }), true);
+  const revoked = getVolunteerAgreement(db, 2);
+  assert.equal(revoked.status, "approved");
+  assert.equal(revoked.active, false);
+  // Idempotentní opakování migrace nic nepřepíše.
+  createVolunteerTables(db);
+  assert.equal(getVolunteerAgreement(db, 1).active, true);
+  db.close();
 });

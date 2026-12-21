@@ -4,6 +4,8 @@ import { AVATARS } from "../types";
 import { JOURNEY_DAY, JOURNEY_NIGHT, journeyPoint } from "../lib/journey";
 import type { ChildProfile, ProfilesState, Progress, Scenario } from "../types";
 import { IconStar } from "./MenuIcons";
+import { loadLocalUsageTypes, localProfileLimit } from "../lib/usageTypes";
+import { useEscapeLayer } from "../lib/escapeMenu";
 
 interface Props {
   profiles: ProfilesState;
@@ -39,6 +41,15 @@ function activeProfileName(profiles: ProfilesState): string {
 
 export default function ProfilesScreen({ profiles, onActivate, onEdit, onCreate, onDelete, onBack, parentMode = true, progress = {}, scenarios = [], onBadges }: Props) {
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  /* Escape menu (P3): Escape potvrzení smazání jen zruší. */
+  useEscapeLayer(confirmDeleteId !== null, () => setConfirmDeleteId(null));
+  // Třída (až 30 profilů): rychlé hledání a přehledná mřížka.
+  const [search, setSearch] = useState("");
+  const profileLimit = localProfileLimit(loadLocalUsageTypes());
+  const atLimit = profiles.profiles.length >= profileLimit;
+  const visibleProfiles = profiles.profiles.filter((p) =>
+    p.name.toLocaleLowerCase("cs").includes(search.trim().toLocaleLowerCase("cs")),
+  );
 
   return (
     <div className="card">
@@ -62,7 +73,30 @@ export default function ProfilesScreen({ profiles, onActivate, onEdit, onCreate,
         </button>
       )}
 
-      {profiles.profiles.map((p) => {
+      {profiles.profiles.length > 8 && (
+        <div style={{ marginBottom: 12 }}>
+          <label htmlFor="profile-search">Hledat profil</label>
+          <input
+            id="profile-search"
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Jméno dítěte…"
+          />
+          <p className="hint-text">
+            {profiles.profiles.length} profilů — každý profil vidí jen svůj
+            pokrok, učitel/rodič vidí přehled po odemčení.
+          </p>
+        </div>
+      )}
+      <div
+        style={
+          profiles.profiles.length > 8
+            ? { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))", gap: 10 }
+            : undefined
+        }
+      >
+      {visibleProfiles.map((p) => {
         const isActive = p.id === profiles.activeId;
         const address = [p.street, p.houseNumber, p.city].filter(Boolean).join(" ") || "Adresa nevyplněna";
         return (
@@ -74,7 +108,7 @@ export default function ProfilesScreen({ profiles, onActivate, onEdit, onCreate,
                 {p.age !== null ? `, ${p.age} let` : ""}
                 {isActive ? " — hraje teď" : ""}
               </div>
-              <div className="hint-text">{address}</div>
+              {parentMode && <div className="hint-text">{address}</div>}
             </div>
             <div className="profile-actions">
               {!isActive && (
@@ -109,6 +143,10 @@ export default function ProfilesScreen({ profiles, onActivate, onEdit, onCreate,
         );
       })}
 
+      </div>
+      {visibleProfiles.length === 0 && (
+        <p className="hint-text">Žádný profil neodpovídá hledání.</p>
+      )}
       {scenarios.length > 0 && (
         <div className="card journey-card" style={{ marginBottom: 16 }}>
           <b className="journey-title">Cesta pokroku — {activeProfileName(profiles)}</b>
@@ -160,8 +198,17 @@ export default function ProfilesScreen({ profiles, onActivate, onEdit, onCreate,
           </p>
         </div>
       )}
+      {parentMode && atLimit && (
+        <p className="hint-text" role="status">
+          Dosáhli jste limitu {profileLimit} dětských profilů pro vaše
+          užívání (doma zdarma do 5, škola po schválení 30 na učitele).
+          Existující profily zůstávají, nic se nemaže. O navýšení limitu
+          zdarma požádejte ve Více → Účet rodiče → Způsob užívání
+          a limity profilů.
+        </p>
+      )}
       {parentMode && (
-        <button className="btn blue" onClick={onCreate}>
+        <button className="btn blue" onClick={onCreate} disabled={atLimit}>
           Přidat dítě
         </button>
       )}

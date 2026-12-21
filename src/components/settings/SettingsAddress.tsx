@@ -1,5 +1,11 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import CrisisCardSettings from "../CrisisCardSettings";
+import {
+  addressSuggestConsent,
+  fetchAddressSuggestions,
+  setAddressSuggestConsent,
+} from "../../lib/addressSuggest";
+import type { AddressSuggestion } from "../../lib/addressSuggest";
 import type { CrisisCardForm } from "../CrisisCardSettings";
 import type { Settings } from "../../types";
 import { IconHome } from "../MenuIcons";
@@ -21,6 +27,36 @@ export default function SettingsAddress({ settings, onSave, onBack }: Props) {
   const [street, setStreet] = useState(settings.street);
   const [houseNumber, setHouseNumber] = useState(settings.houseNumber);
   const [city, setCity] = useState(settings.city);
+  // Našeptávač adresy (15. 12. 2026): jen s výslovným souhlasem
+  // rodiče; bez něj se rozepsaný text nikam neposílá a adresa se
+  // píše ručně. Vybraný návrh jen vyplní pole, nic se neukládá navíc.
+  const [suggestOn, setSuggestOn] = useState(() => addressSuggestConsent());
+  const [suggestQuery, setSuggestQuery] = useState("");
+  const [suggestions, setSuggestions] = useState<AddressSuggestion[]>([]);
+  const suggestSeq = useRef(0);
+  useEffect(() => {
+    if (!suggestOn || suggestQuery.trim().length < 3) {
+      setSuggestions([]);
+      return;
+    }
+    const seq = ++suggestSeq.current;
+    const timer = setTimeout(() => {
+      void fetchAddressSuggestions(
+        suggestQuery,
+        settings.language === "sk" ? "sk" : "cz",
+      ).then((list) => {
+        if (suggestSeq.current === seq) setSuggestions(list);
+      });
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [suggestOn, suggestQuery, settings.language]);
+  const pickSuggestion = (s: AddressSuggestion) => {
+    if (s.street) setStreet(s.street);
+    if (s.houseNumber) setHouseNumber(s.houseNumber);
+    if (s.city) setCity(s.city);
+    setSuggestions([]);
+    setSuggestQuery("");
+  };
   const [card, setCard] = useState<CrisisCardForm>({
     placeNote: settings.placeNote ?? "",
     accessState: settings.access?.state ?? "neuvedeno",
@@ -73,6 +109,58 @@ export default function SettingsAddress({ settings, onSave, onBack }: Props) {
         onChange={(e) => setName(e.target.value)}
         placeholder="např. Jiřík"
       />
+      <label style={{ display: "flex", gap: 10, alignItems: "flex-start", minHeight: 56 }}>
+        <input
+          type="checkbox"
+          checked={suggestOn}
+          onChange={(e) => {
+            setSuggestOn(e.target.checked);
+            setAddressSuggestConsent(e.target.checked);
+            if (!e.target.checked) { setSuggestions([]); setSuggestQuery(""); }
+          }}
+          style={{ width: 28, height: 28, flexShrink: 0 }}
+        />
+        <span>
+          Zapnout našeptávač adresy
+          <span className="hint-text" style={{ display: "block" }}>
+            Jen po zapnutí se rozepsaný text adresy posílá přes náš server
+            službě Geoapify, která vrátí návrhy. Bez zapnutí se nic neposílá
+            a adresu napíšete ručně jako dosud.
+          </span>
+        </span>
+      </label>
+      {suggestOn && (
+        <>
+          <label htmlFor="set-address-suggest">Hledat adresu</label>
+          <input
+            type="text"
+            id="set-address-suggest"
+            value={suggestQuery}
+            onChange={(e) => setSuggestQuery(e.target.value)}
+            placeholder="např. Slunečná 12 Pardubice"
+            autoComplete="off"
+          />
+          {suggestions.length > 0 && (
+            <div role="listbox" aria-label="Návrhy adres">
+              {suggestions.map((s, i) => (
+                <button
+                  key={`${s.label}-${i}`}
+                  type="button"
+                  className="btn ghost"
+                  style={{ display: "block", width: "100%", textAlign: "left", marginTop: 6, minHeight: 56 }}
+                  onClick={() => pickSuggestion(s)}
+                >
+                  {s.label}
+                </button>
+              ))}
+            </div>
+          )}
+          <p className="hint-text">
+            Návrhy: Powered by Geoapify · © OpenStreetMap contributors.
+            Vybranou adresu vždy zkontrolujte, číslo domu nemusí sedět.
+          </p>
+        </>
+      )}
       <div style={{ display: "flex", gap: 12 }}>
         <div style={{ flex: 2 }}>
           <label htmlFor="set-street">Ulice</label>

@@ -164,7 +164,7 @@ test("1.18.20: žádné pevné světlé podklady pod ikonami/textem", () => {
   // Vánoční vzhled v tmavém režimu nesmí mít světlý gradient pod světlým textem.
   assert.ok(css.includes(':root[data-theme="dark"] body.christmas'), "vánoční tmavá varianta chybí");
   // Klidný režim dál vypíná animace i sníh.
-  assert.ok(css.includes("body.calm * { transition: none !important;"), "klidný režim chybí");
+  assert.ok(css.includes("body.calm *, body.calm *::before, body.calm *::after { transition: none !important;"), "klidný režim chybí");
   assert.ok(css.includes("body.calm.christmas::after"), "klidný režim nevypíná sníh");
 });
 

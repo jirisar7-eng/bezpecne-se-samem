@@ -1,5 +1,5 @@
 /**
- * Android obal (APK 1.20.3, versionCode 12007) — detekce a nativní
+ * Android obal (APK 1.20.7, versionCode 12011) — detekce a nativní
  * most pro věci, které WebView sám neumí: uložení exportu do
  * Stažených, tisk přes Android PrintManager, otevření odkazu
  * v prohlížeči a stažení aktualizace APK z vlastního serveru
@@ -39,6 +39,8 @@ export interface AndroidBridge {
     versionCode: number,
     language: string,
   ) => boolean;
+  cancelUpdate?: () => void;
+  installPreparedUpdate?: () => boolean;
   getPermissionState?: (kind: string) => string;
   requestPermission?: (kind: string) => boolean;
   getLocationOnce?: () => boolean;
@@ -187,11 +189,29 @@ export interface ApkUpdate {
   /** SHA-256 nasazeného souboru ze serverových metadat. */
   sha256: string;
   sizeBytes: number | null;
+  /** Společný kontrakt Synthesis Updateru (1.20.7): vlna a poznámky. */
+  waveId: string | null;
+  releaseNotes: { cs: string[]; sk: string[] };
+  minSupportedVersionCode: number | null;
 }
 
-/** Jediná adresa, ze které se APK smí stahovat (vlastní server). */
+/** Legacy adresa APK na backendu (starší klienty i /api/version). */
 export const APK_DOWNLOAD_URL =
   "https://zachranar.tatovacesta.cz/download/bezpecne-se-samem.apk";
+/** Společný kontrakt: metadata a verzovaná APK na souborovém serveru. */
+export const UPDATER_METADATA_URL =
+  "https://soubory.tatovacesta.cz/bezpecne-se-samem/metadata.json";
+export const UPDATER_APK_PREFIX =
+  "https://soubory.tatovacesta.cz/bezpecne-se-samem/bezpecne-se-samem-";
+export const WAVE_ID_RE = /^SYN-VLNA-\d{4}-\d{2}-\d{2}$/;
+
+function releaseNoteTexts(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter((x): x is string => typeof x === "string" && x.trim() !== "")
+    .map((x) => x.trim())
+    .slice(0, 5);
+}
 
 /**
  * Ověří odpověď /api/version pro aktualizaci APK. Nabídka vznikne
@@ -205,22 +225,33 @@ export const APK_DOWNLOAD_URL =
 export function parseApkUpdate(data: unknown, currentVersionCode: number): ApkUpdate | null {
   if (typeof data !== "object" || data === null) return null;
   const d = data as {
+    productId?: unknown;
     version?: unknown;
+    versionName?: unknown;
     apkVersion?: unknown;
     versionCode?: unknown;
     apkUrl?: unknown;
+    sha256?: unknown;
     apkSha256?: unknown;
+    sizeBytes?: unknown;
     apkSizeBytes?: unknown;
+    waveId?: unknown;
+    releaseNotes?: { cs?: unknown; sk?: unknown } | null;
+    minSupportedVersionCode?: unknown;
     apk?: { version?: unknown; sha256?: unknown; sizeBytes?: unknown } | null;
   };
+  // Společný kontrakt nese productId; cizí produkt se nikdy nenabídne.
+  if (d.productId !== undefined && d.productId !== "bezpecne-se-samem") return null;
   const version =
-    typeof d.apkVersion === "string" && d.apkVersion.trim() !== ""
-      ? d.apkVersion.trim()
-      : typeof d.apk?.version === "string" && d.apk.version.trim() !== ""
-        ? d.apk.version.trim()
-        : typeof d.version === "string"
-          ? d.version.trim()
-          : "";
+    typeof d.versionName === "string" && d.versionName.trim() !== ""
+      ? d.versionName.trim()
+      : typeof d.apkVersion === "string" && d.apkVersion.trim() !== ""
+        ? d.apkVersion.trim()
+        : typeof d.apk?.version === "string" && d.apk.version.trim() !== ""
+          ? d.apk.version.trim()
+          : typeof d.version === "string"
+            ? d.version.trim()
+            : "";
   if (version === "") return null;
   if (typeof d.versionCode !== "number" || !Number.isInteger(d.versionCode)) return null;
   if (d.versionCode <= currentVersionCode) return null;
@@ -231,18 +262,49 @@ export function parseApkUpdate(data: unknown, currentVersionCode: number): ApkUp
   } catch {
     return null;
   }
-  if (url.protocol !== "https:" || url.toString() !== APK_DOWNLOAD_URL) return null;
+  const urlText = url.toString();
+  const allowedUrl =
+    urlText === APK_DOWNLOAD_URL ||
+    (urlText.startsWith(UPDATER_APK_PREFIX) &&
+      urlText === `${UPDATER_APK_PREFIX}${version}.apk`);
+  if (url.protocol !== "https:" || !allowedUrl) return null;
   const sha256 =
-    typeof d.apkSha256 === "string"
-      ? d.apkSha256.trim().toLowerCase()
-      : typeof d.apk?.sha256 === "string"
-        ? d.apk.sha256.trim().toLowerCase()
-        : "";
+    typeof d.sha256 === "string"
+      ? d.sha256.trim().toLowerCase()
+      : typeof d.apkSha256 === "string"
+        ? d.apkSha256.trim().toLowerCase()
+        : typeof d.apk?.sha256 === "string"
+          ? d.apk.sha256.trim().toLowerCase()
+          : "";
   if (!/^[0-9a-f]{64}$/.test(sha256)) return null;
-  const sizeRaw = typeof d.apkSizeBytes === "number" ? d.apkSizeBytes : d.apk?.sizeBytes;
+  const sizeRaw =
+    typeof d.sizeBytes === "number"
+      ? d.sizeBytes
+      : typeof d.apkSizeBytes === "number"
+        ? d.apkSizeBytes
+        : d.apk?.sizeBytes;
   const sizeBytes =
     typeof sizeRaw === "number" && Number.isInteger(sizeRaw) && sizeRaw > 0 ? sizeRaw : null;
-  return { version, versionCode: d.versionCode, apkUrl: url.toString(), sha256, sizeBytes };
+  const cs = releaseNoteTexts(d.releaseNotes?.cs);
+  const sk = releaseNoteTexts(d.releaseNotes?.sk);
+  return {
+    version,
+    versionCode: d.versionCode,
+    apkUrl: urlText,
+    sha256,
+    sizeBytes,
+    waveId:
+      typeof d.waveId === "string" && WAVE_ID_RE.test(d.waveId.trim())
+        ? d.waveId.trim()
+        : null,
+    releaseNotes: { cs: cs.length ? cs : sk, sk: sk.length ? sk : cs },
+    minSupportedVersionCode:
+      typeof d.minSupportedVersionCode === "number" &&
+      Number.isInteger(d.minSupportedVersionCode) &&
+      d.minSupportedVersionCode > 0
+        ? d.minSupportedVersionCode
+        : null,
+  };
 }
 
 /**
@@ -284,11 +346,48 @@ export async function checkApkUpdate(
   apiBase: string,
   currentVersionCode: number,
 ): Promise<ApkUpdate | null> {
+  // Společný kontrakt Synthesis Updateru má přednost; když metadata
+  // na souborovém serveru ještě nejsou (404/offline), zkusí se legacy
+  // /api/version backendu. Žádné údaje o dítěti v dotazu nejsou.
+  try {
+    const res = await fetchFn(UPDATER_METADATA_URL, { cache: "no-store" });
+    if (res.ok) {
+      const update = parseApkUpdate(await res.json(), currentVersionCode);
+      if (update) return update;
+    }
+  } catch {
+    /* fallback níže */
+  }
   try {
     const res = await fetchFn(`${apiBase}/api/version`, { cache: "no-store" });
     if (!res.ok) return null;
     return parseApkUpdate(await res.json(), currentVersionCode);
   } catch {
     return null;
+  }
+}
+
+/** Zruší probíhající stahování aktualizace v Android obalu. */
+export function cancelApkUpdate(env: ShellEnv = defaultEnv()): void {
+  try {
+    env.bridge?.cancelUpdate?.();
+  } catch {
+    /* už doběhlo */
+  }
+}
+
+/**
+ * Otevře systémový instalátor nad staženou a SHA ověřenou APK.
+ * Volá se jen z tlačítka rodiče ve stavu „připraveno" — stažení
+ * samo instalaci nespouští.
+ */
+export function installPreparedApkUpdate(env: ShellEnv = defaultEnv()): boolean {
+  if (!isAndroidShell(env) || typeof env.bridge?.installPreparedUpdate !== "function") {
+    return false;
+  }
+  try {
+    return env.bridge.installPreparedUpdate() === true;
+  } catch {
+    return false;
   }
 }

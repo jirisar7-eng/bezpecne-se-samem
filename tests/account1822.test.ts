@@ -22,7 +22,7 @@ test("vysvětlení rozbalovací a poctivé o synchronizaci", () => {
   assert.match(hub, /volitelně k synchronizaci mezi zařízeními/);
 });
 test("souhlas a ChatGPT jako řádky se šipkou", () => {
-  assert.equal((hub.match(/className="chev"/g) ?? []).length, 6);
+  assert.equal((hub.match(/className="chev"/g) ?? []).length, 7); // + Administrace (1.20.x)
   assert.match(hub, /menu-row[\s\S]*Synchronizace mezi zařízeními/);
 });
 test("SK fráze existují", () => {

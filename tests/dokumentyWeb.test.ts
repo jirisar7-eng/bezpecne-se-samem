@@ -24,7 +24,7 @@ test("dokumenty a smlouvy jen na webu, v aplikaci jen odkazy (14. 12. 2026)", ()
     assert.ok(existsSync(join(root as string, "prezentace/sk", f)), `web SK: chybí ${f}`);
   }
   assert.ok(screen.includes("openExternalHttps"), "odkazy se otevírají externě (APK)");
-  assert.ok(screen.includes("podminky-2026-12-14"), "verze znění podmínek");
+  assert.ok(screen.includes("podminky-2026-12-15"), "verze znění podmínek");
   const login = read("src/components/settings/account/SettingsAccountLogin.tsx");
   assert.ok(login.includes("https://zachranar.tatovacesta.cz/podminky.html"), "registrace odkazuje na webové podmínky absolutně");
 });
