@@ -190,14 +190,7 @@ export default function HelpScreen({ onBack, onChangelog, onDownloadApk, onSuppo
       </button>
 
       <p className="help-version">
-        Bezpečně se Samem • verze {APP_VERSION_LABEL} •{" "}
-        <button type="button" className="footer-link" onClick={onChangelog}>
-          Co je nového
-        </button>{" "}
-        •{" "}
-        <button type="button" className="footer-link" onClick={onTerms}>
-          Podmínky užití
-        </button>
+        Bezpečně se Samem • verze {APP_VERSION_LABEL}
       </p>
       <p className="help-version">
         Práce studia Synthesis, součást projektu Táta má právo.
