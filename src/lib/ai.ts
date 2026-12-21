@@ -212,7 +212,7 @@ export const OPENROUTER_MODEL = "openrouter/free";
 /** Primární model Cloudflare Workers AI (1.17.0, ověřeno z oficiálního katalogu 10. 12. 2026). */
 export const CLOUDFLARE_MODEL = "@cf/openai/gpt-oss-20b";
 /** Náhradní model Cloudflare při 404. */
-export const CLOUDFLARE_FALLBACK_MODEL = "@cf/meta/llama-3.1-8b-instruct-fp8";
+export const CLOUDFLARE_FALLBACK_MODEL = "@cf/qwen/qwen3.8-27b";
 /** Primární model Z.ai (1.17.0, $0 model z oficiálního ceníku 10. 12. 2026). */
 export const ZAI_MODEL = "glm-4.7-flash";
 /** Primární model SambaNova (1.17.0, free model z rate-limit tabulky). */
@@ -404,7 +404,7 @@ async function geminiGenerate(
       }),
       signal,
     });
-    if (res.status === 404) return null;
+    if (res.status === 404 || res.status === 410) return null;
     if (!res.ok) {
       const err = new Error(`Gemini API: HTTP ${res.status}`) as Error & { httpStatus: number };
       err.httpStatus = res.status;
