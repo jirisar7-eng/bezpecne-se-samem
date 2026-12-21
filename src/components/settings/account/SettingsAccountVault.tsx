@@ -126,7 +126,13 @@ export default function SettingsAccountVault({ form, onBack, vaultEnabled = fals
       if (!vault) throw new Error("Zapamatovaný trezor se nepodařilo odemknout.");
       setUnlocked(vault);
       setRemember(true);
-      return "Trezor odemčený ze zapamatování na zařízení.";
+      // Po odemčení na zařízení se trezor sám sladí (15. 12.
+      // 2026); bez odemčení frází/zapamatování zůstává zamčený
+      // a automatická synchronizace ho neodemyká.
+      const done = await vaultSyncNow(base, vault, { enabled: true });
+      return done.lastError
+        ? `Trezor odemčený ze zapamatování na zařízení, synchronizace čeká: ${done.lastError}`
+        : "Trezor odemčený ze zapamatování na zařízení a sladěný.";
     });
 
   // Párování: odemčené zařízení vytvoří nabídku (text pro QR),
@@ -187,9 +193,19 @@ export default function SettingsAccountVault({ form, onBack, vaultEnabled = fals
       if (!window.confirm("Opravdu smazat celý účet a všechna jeho data ze serveru? Data v zařízeních zůstanou, anonymní souhrny také.")) {
         return "Smazání zrušeno.";
       }
-      await deleteMyServerData(base, password, confirmEmail);
+      try {
+        await deleteMyServerData(base, password, confirmEmail);
+      } catch (e) {
+        // Jediný správce školy: server varuje, že organizace
+        // zůstane bez správce; pokračuje se jen po potvrzení.
+        if ((e as { code?: string }).code !== "organization_admin_last") throw e;
+        if (!window.confirm(`${e instanceof Error ? e.message : ""} Pokračovat ve smazání účtu?`)) {
+          return "Smazání zrušeno.";
+        }
+        await deleteMyServerData(base, password, confirmEmail, true);
+      }
       setUnlocked(null);
-      return "Účet a všechna data smazána ze serveru. Zůstaly jen anonymní souhrny.";
+      return "Účet a všechna data smazána ze serveru. Zůstaly jen anonymní souhrny a anonymizovaná evidence podle retence.";
     });
 
   return (
@@ -294,10 +310,12 @@ export default function SettingsAccountVault({ form, onBack, vaultEnabled = fals
 
       <h3>Export a smazání (GDPR)</h3>
       <p className="sub">
-        Export obsahuje účet, souhlasy, synchronizovaná data, šifrovaný trezor
-        a licence — nikdy hesla ani tokeny. Po smazání účtu zůstanou jen
-        anonymní souhrny bez jmen, adres, záznamů a klíčů; malé počty pod
-        prahem 5 se nezveřejňují.
+        Export obsahuje účet, souhlasy, synchronizovaná data, šifrovaný trezor,
+        licence, žádosti, tickety a podněty vázané na váš e-mail a členství
+        v organizacích — nikdy hesla ani tokeny. Po smazání účtu se tickety
+        a podněty anonymizují (kontakt i text) a zůstane jen anonymizovaná
+        evidence podle retence a anonymní souhrny bez jmen, adres, záznamů
+        a klíčů; malé počty pod prahem 5 se nezveřejňují.
       </p>
       <label className="field">
         <span>Heslo účtu (opětovné ověření)</span>
