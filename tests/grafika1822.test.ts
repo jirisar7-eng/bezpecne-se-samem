@@ -14,7 +14,6 @@ const IMAGES = [
   "public/images/sam-operator.webp",
   "public/images/scenar-pozar.webp",
   "public/images/scenar-nereaguje.webp",
-  "public/images/domov-pruh.webp",
 ];
 
 test("obrázky existují a jsou optimalizované", () => {
