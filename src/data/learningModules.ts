@@ -1,10 +1,10 @@
 /**
  * Naučné moduly 1.20.0 (návrh kap. 11): první tři bezpečnostní
- * A. První věta, B. Bezpečný domov a bezpečné místo,
- * C. Emoce, hranice a říct si o pomoc — a tři bezpečná
+ * A. Co řeknu dispečerovi, B. Bezpečí doma,
+ * C. Pocity a pomoc — a tři bezpečná
  * prioritní témata z katalogu (topicCatalog.ts) bez odborného
- * postupu: D. Počítání a tvary, E. Roční období a počasí,
- * F. Čas a denní plán.
+ * postupu: D. Čísla a tvary, E. Příroda a počasí,
+ * F. Můj den a hodiny.
  *
  * Obsah čeká na odbornou revizi (speciální pedagogika / vývojová
  * psychologie, HZS, psychologie) a tak je označený v datech
@@ -21,8 +21,8 @@ import type { LearningModule, LocalizedText } from "../lib/learning";
 const L = (cs: string, sk: string): LocalizedText => ({ cs, sk });
 
 const REVIEW_NOTE = L(
-  "Obsah modulu čeká na odbornou revizi. Nejde o odborně schválený postup.",
-  "Obsah modulu čaká na odbornú revíziu. Nejde o odborne schválený postup.",
+  "Obsah čeká na odbornou revizi.",
+  "Obsah čaká na odbornú revíziu.",
 );
 
 const ALL_MODES = ["preschool", "school", "simple", "adult", "senior"] as const;
@@ -32,7 +32,7 @@ export const LEARNING_MODULES: LearningModule[] = [
     id: "prvni-veta",
     world: "bezpecnost-a-pomoc",
     icon: "☎",
-    title: L("První věta", "Prvá veta"),
+    title: L("Co řeknu dispečerovi", "Čo poviem dispečerovi"),
     subtitle: L(
       "Promluvit po pozdravu, říct co se stalo a kde.",
       "Prehovoriť po pozdrave, povedať čo sa stalo a kde.",
@@ -96,8 +96,8 @@ export const LEARNING_MODULES: LearningModule[] = [
             "Dispečer sa najprv pozdraví a spýta sa, čo sa stalo. Stačí odpovedať krátko — napríklad len jednou vetou.",
           ),
           L(
-            "První věta říká dvě věci: co se stalo a kde. Například: „Někdo spadl a neodpovídá. Jsme v ulici Lipová 12.\"",
-            "Prvá veta hovorí dve veci: čo sa stalo a kde. Napríklad: „Niekto spadol a neodpovedá. Sme v ulici Lipová 12.\"",
+            "První sdělení říká dvě věci: co se stalo a kde. Například: „Někdo spadl a neodpovídá. Jsme v ulici Lipová 12.\"",
+            "Prvé oznámenie hovorí dve veci: čo sa stalo a kde. Napríklad: „Niekto spadol a neodpovedá. Sme v ulici Lipová 12.\"",
           ),
           L(
             "Když adresu neznáme, pomůže popsat místo: název ulice, obchod, zastávka nebo jiný známý bod poblíž.",
@@ -433,8 +433,8 @@ export const LEARNING_MODULES: LearningModule[] = [
     world: "bezpecnost-a-pomoc",
     icon: "⌂",
     title: L(
-      "Bezpečný domov a bezpečné místo",
-      "Bezpečný domov a bezpečné miesto",
+      "Bezpečí doma",
+      "Bezpečie doma",
     ),
     subtitle: L(
       "Poznat riziko, odejít do bezpečí a najít dospělého.",
@@ -577,6 +577,7 @@ export const LEARNING_MODULES: LearningModule[] = [
       {
         id: "bd-lahev",
         skillId: "poznat-riziko-doma",
+        visual: { kind: "warning-bottle" },
         situation: L(
           "Na zemi stojí otevřená láhev s čisticím prostředkem.",
           "Na zemi stojí otvorená fľaša s čistiacim prostriedkom.",
@@ -629,6 +630,7 @@ export const LEARNING_MODULES: LearningModule[] = [
       {
         id: "bd-svicka",
         skillId: "poznat-riziko-doma",
+        visual: { kind: "candle-curtain" },
         situation: L(
           "Zapálená svíčka stojí těsně vedle záclony.",
           "Zapálená sviečka stojí tesne vedľa záclony.",
@@ -794,6 +796,7 @@ export const LEARNING_MODULES: LearningModule[] = [
       {
         id: "bd-zapach-plynu",
         skillId: "odejit-do-bezpeci",
+        visual: { kind: "gas-leave" },
         situation: L(
           "Doma je silně cítit plyn.",
           "Doma je silno cítiť plyn.",
@@ -850,8 +853,8 @@ export const LEARNING_MODULES: LearningModule[] = [
     world: "emoce-a-vztahy",
     icon: "♥",
     title: L(
-      "Emoce, hranice a říct si o pomoc",
-      "Emócie, hranice a povedať si o pomoc",
+      "Pocity a pomoc",
+      "Pocity a pomoc",
     ),
     subtitle: L(
       "Pojmenovat pocit, zklidnit se a říct bezpečné osobě.",
@@ -1260,7 +1263,7 @@ export const LEARNING_MODULES: LearningModule[] = [
     id: "pocitani-a-tvary",
     world: "matematika-a-logika",
     icon: "●▲",
-    title: L("Počítání a tvary", "Počítanie a tvary"),
+    title: L("Čísla a tvary", "Čísla a tvary"),
     subtitle: L(
       "Počítat předměty, porovnávat množství a poznat tvary.",
       "Počítať predmety, porovnávať množstvo a poznať tvary.",
@@ -1274,8 +1277,8 @@ export const LEARNING_MODULES: LearningModule[] = [
       "S dospelým zvyčajne od 3 rokov, samostatne zvyčajne od 5 rokov. Horná veková hranica nie je.",
     ),
     adultNote: L(
-      "Počítání a tvary pomáhají i v běžném životě: množství, velikost a pořadí. Modul neobsahuje odborný postup a nehodnotí rychlost.",
-      "Počítanie a tvary pomáhajú aj v bežnom živote: množstvo, veľkosť a poradie. Modul neobsahuje odborný postup a nehodnotí rýchlosť.",
+      "Čísla a tvary pomáhají i v běžném životě: množství, velikost a pořadí. Modul neobsahuje odborný postup a nehodnotí rychlost.",
+      "Čísla a tvary pomáhajú aj v bežnom živote: množstvo, veľkosť a poradie. Modul neobsahuje odborný postup a nehodnotí rýchlosť.",
     ),
     reviewStatus: "pending-review",
     reviewNote: REVIEW_NOTE,
@@ -1350,6 +1353,7 @@ export const LEARNING_MODULES: LearningModule[] = [
       {
         id: "pt-spocitej-tecky",
         skillId: "spocitat-male-mnozstvi",
+        visual: { kind: "dots", count: 3 },
         situation: L("Na obrázku jsou tečky: ● ● ●", "Na obrázku sú bodky: ● ● ●"),
         prompt: L("Kolik teček je na obrázku?", "Koľko bodiek je na obrázku?"),
         options: [
@@ -1393,6 +1397,7 @@ export const LEARNING_MODULES: LearningModule[] = [
       {
         id: "pt-vic-nebo-min",
         skillId: "porovnat-mnozstvi",
+        visual: { kind: "compare", left: 5, right: 3 },
         situation: L(
             "V jedné misce je pět jablek, ve druhé tři jablka.",
             "V jednej miske je päť jabĺk, v druhej tri jablká.",
@@ -1439,6 +1444,7 @@ export const LEARNING_MODULES: LearningModule[] = [
       {
         id: "pt-kruh",
         skillId: "poznat-tvary",
+        visual: { kind: "shape", shape: "circle" },
         situation: L(
             "Na obrázku je kulatý tvar bez rohů, jako míč z boku.",
             "Na obrázku je guľatý tvar bez rohov, ako lopta zboku.",
@@ -1485,6 +1491,7 @@ export const LEARNING_MODULES: LearningModule[] = [
       {
         id: "pt-ctverec-strany",
         skillId: "poznat-tvary",
+        visual: { kind: "shape", shape: "square" },
         situation: L(
             "Na obrázku je čtverec. Jeho strany jsou stejně dlouhé.",
             "Na obrázku je štvorec. Jeho strany sú rovnako dlhé.",
@@ -1531,6 +1538,7 @@ export const LEARNING_MODULES: LearningModule[] = [
       {
         id: "pt-vzor",
         skillId: "vzory-a-rady",
+        visual: { kind: "pattern", sequence: ["circle", "square", "circle", "square"] },
         situation: L(
             "Vzor jde takto: kruh, čtverec, kruh, čtverec, …",
             "Vzor ide takto: kruh, štvorec, kruh, štvorec, …",
@@ -1577,6 +1585,7 @@ export const LEARNING_MODULES: LearningModule[] = [
       {
         id: "pt-rada-cisel",
         skillId: "vzory-a-rady",
+        visual: { kind: "number-sequence", numbers: [1, 2, 3] },
         situation: L(
             "Číselná řada jde takto: 1, 2, 3, …",
             "Číselný rad ide takto: 1, 2, 3, …",
@@ -1626,7 +1635,7 @@ export const LEARNING_MODULES: LearningModule[] = [
     id: "rocni-obdobi-a-pocasi",
     world: "priroda",
     icon: "☀",
-    title: L("Roční období a počasí", "Ročné obdobia a počasie"),
+    title: L("Příroda a počasí", "Príroda a počasie"),
     subtitle: L(
       "Poznat jaro, léto, podzim a zimu a obléct se podle počasí.",
       "Poznať jar, leto, jeseň a zimu a obliecť sa podľa počasia.",
@@ -1998,7 +2007,7 @@ export const LEARNING_MODULES: LearningModule[] = [
     id: "cas-a-denni-plan",
     world: "zivotni-dovednosti",
     icon: "◷",
-    title: L("Čas a denní plán", "Čas a denný plán"),
+    title: L("Můj den a hodiny", "Môj deň a hodiny"),
     subtitle: L(
       "Části dne, hodiny, dny v týdnu a pořadí činností.",
       "Časti dňa, hodiny, dni v týždni a poradie činností.",
@@ -2180,6 +2189,7 @@ export const LEARNING_MODULES: LearningModule[] = [
       {
         id: "cd-hodiny-tri",
         skillId: "hodiny-zaklad",
+        visual: { kind: "clock", hour: 3, minute: 0 },
         situation: L(
             "Na hodinách míří krátká ručička na trojku a dlouhá ručička nahoru na dvanáctku.",
             "Na hodinách mieri krátka ručička na trojku a dlhá ručička nahor na dvanástku.",
