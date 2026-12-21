@@ -8,7 +8,7 @@
  * konstanty dál re-exportuje pro starší importy a testy.
  * Jednotnost verze hlídá scripts/kontrola-verze.mjs.
  */
-export const APP_VERSION = "1.20.3";
+export const APP_VERSION = "1.20.10";
 
 /** Verze, jak se ukazuje uživateli. */
-export const APP_VERSION_LABEL = "1.20.3 beta";
+export const APP_VERSION_LABEL = "1.20.10 beta";
