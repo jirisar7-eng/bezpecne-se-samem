@@ -132,7 +132,7 @@ export const RODIC_NEDOMA: Scenario = {
   id: "rodic-nedoma",
   seq: 10,
   icon: "🏠",
-  illustration: "illustrations/alone.svg",
+  illustration: "images/spot/scenar-rodic-neni-doma.webp",
   safetyBefore: "Zůstaň, kde jsi. Nesahej na rozbité věci — ani na vodu, když teče.",
   safetyAfter: "Nech telefon u sebe. Když nejde o nebezpečí, řekni to nejdřív někomu dospělému, koho znáš.",
   category: "jine",
