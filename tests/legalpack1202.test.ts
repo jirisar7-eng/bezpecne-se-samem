@@ -9,13 +9,22 @@ const root = candidates.find((c) => existsSync(join(c, "src", "data", "changelog
 assert.ok(root, "kořen projektu nenalezen");
 const read = (p: string) => readFileSync(join(root as string, p), "utf8");
 
-test("Legal Pack 14. 12. 2026: TERMS_VERSION sedí s textem podmínek", () => {
-  assert.ok(read("src/lib/serverAi.ts").includes('TERMS_VERSION = "podminky-2026-12-14"'));
+test("Legal Pack 15. 12. 2026: TERMS_VERSION sedí s textem podmínek a Geoapify je v podmínkách i GDPR", () => {
+  assert.ok(read("src/lib/serverAi.ts").includes('TERMS_VERSION = "podminky-2026-12-15"'));
   const backendAuth = existsSync(join(root as string, "backend/server/auth.mjs")) ? read("backend/server/auth.mjs") : readFileSync(join(root as string, "../maly-zachranar-backend/server/auth.mjs"), "utf8");
-  assert.ok(backendAuth.includes('TERMS_VERSION = "podminky-2026-12-14"'));
+  assert.ok(backendAuth.includes('TERMS_VERSION = "podminky-2026-12-15"'));
   for (const f of ["prezentace/podminky.html", "prezentace/sk/podminky.html", "src/components/TermsScreen.tsx"]) {
-    assert.ok(read(f).includes("podminky-2026-12-14"), `${f}: chybí verze znění`);
+    assert.ok(read(f).includes("podminky-2026-12-15"), `${f}: chybí verze znění`);
   }
+  for (const f of ["prezentace/podminky.html", "prezentace/sk/podminky.html",
+                   "prezentace/ochrana-osobnich-udaju.html", "prezentace/sk/ochrana-osobnich-udaju.html"]) {
+    const html = read(f);
+    assert.ok(html.includes("podminky-2026-12-15"), `${f}: chybí nová verze znění`);
+    assert.ok(html.includes("Geoapify"), `${f}: chybí Geoapify`);
+  }
+  assert.ok(read("prezentace/podminky.html").includes("9.16. <strong>Našeptávač adresy (Geoapify)"));
+  assert.ok(read("prezentace/sk/podminky.html").includes("9.16. <strong>Našepkávač adresy (Geoapify)"));
+  assert.ok(read("prezentace/podminky.html").includes("starší evidence odkazující na verze podminky-2026-12-14"));
 });
 
 test("Legal Pack: kapitoly 16–18 (dary, ARASAAC/Google Fonts, dokumenty) CZ+SK", () => {
@@ -58,7 +67,7 @@ test("Legal Pack: korespondenční adresa není v prostém textu veřejných str
   for (const f of ["prezentace/podminky.html","prezentace/provozovatel.html","prezentace/ochrana-osobnich-udaju.html","prezentace/sk/podminky.html","src/components/TermsScreen.tsx"]) {
     const s = read(f);
     assert.ok(!s.includes("Jankovice 49"), `${f}: adresa v prostém textu`);
-    assert.ok(!s.includes("355 01"), `${f}: PSČ v prostém textu`);
+    assert.ok(!s.includes("535 01"), `${f}: PSČ v prostém textu`);
   }
   assert.ok(read("prezentace/podminky.html").includes("data-nosnippet"));
 });
