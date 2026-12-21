@@ -3,9 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { isAiReady, modelForProvider } from "../lib/ai";
 import { appendCallLog, finishCallLog, startCallLog } from "../lib/callLog";
 import type { ChatMessage } from "../lib/ai";
-import { askAiSmart, isServerAiReady } from "../lib/serverAi";
+import { askAiSmart, checkSafetyGate, isServerAiReady } from "../lib/serverAi";
 import { validateFreeCallReply } from "../lib/aiSafety";
-import { evaluateSafetyCore, SAFETY_FAIL_CLOSED_REPLY } from "../lib/safetyCore";
 import {
   buildFreeCallSystemPrompt,
   FREE_CALL_FALLBACK_REPLY,
@@ -79,6 +78,9 @@ export default function FreeCallScreen({ settings, profile, onEnd, onSettingsCha
       Jméno, telefon a e-mail se redigují VŽDY; adresa smí k AI jen
       když je AI zapnuté (rozhodnutí Jiřího 10. 12. 2026). */
   const historyRef = useRef<ChatMessage[]>([]);
+  // P1-2: conversationId serverového zámku Safety Core,
+  // drží se po dobu hovoru (nový hovor = nová konverzace).
+  const conversationIdRef = useRef<string | undefined>(undefined);
   const userTextsRef = useRef<string[]>([]);
   const aiPrivacy = isAiReady(settings.ai) || isServerAiReady(settings.ai)
     ? { ...settings, allowAddress: true }
@@ -164,20 +166,31 @@ export default function FreeCallScreen({ settings, profile, onEnd, onSettingsCha
     setChildLine(text);
     if (logIdRef.current) appendCallLog(logIdRef.current, "child", text);
     userTextsRef.current.push(text);
-    /* Safety Core P0: deterministická pojistka PŘED AI. S1–S4
-       odpovídá pevný text a AI se vůbec nevolá (ani přímou, ani
-       serverovou cestou); S3/S4 hovor zamkne. Citlivá věta (S2+)
-       se do AI historie vůbec nedostane. Fail closed: chyba
-       vyhodnocení = pevná bezpečná věta, nikdy AI. */
-    let verdict;
-    try {
-      verdict = evaluateSafetyCore(userTextsRef.current, settings.language);
-    } catch {
-      verdict = null;
-    }
-    if (!verdict || verdict.action !== "allow") {
-      const reply = verdict?.reply ?? SAFETY_FAIL_CLOSED_REPLY;
-      if (verdict?.locked) setSafetyLocked(true);
+    /* Safety Core sdílená brána PŘED AI (P1-GPT-03). S1–S4
+       odpovídá pevný text okamžitě bez čekání na síť a AI se
+       vůbec nevolá (ani přímou, ani serverovou cestou);
+       S3/S4 hovor zamkne. Citlivá věta (S2+) se do AI
+       historie vůbec nedostane. Událost se zároveň hlásí
+       serveru fire-and-forget s retry, aby S3/S4 založilo
+       serverový cooldown 24 h; odpověď dítěti na hlášení
+       nečeká. Fail closed: chyba vyhodnocení = pevná
+       bezpečná věta, nikdy AI. */
+    const verdict = checkSafetyGate(
+      settings.ai,
+      {
+        language: settings.language,
+        conversationId: conversationIdRef.current,
+        onConversationId: (id: string) => {
+          conversationIdRef.current = id;
+        },
+        safetyEventSource: "free_call",
+      },
+      userTextsRef.current.map((text) => ({ role: "user" as const, text })),
+      aiPrivacy,
+    );
+    if (verdict) {
+      const reply = verdict.reply ?? "";
+      if (verdict.locked) setSafetyLocked(true);
       if (logIdRef.current) appendCallLog(logIdRef.current, "dispatcher", reply, "fallback");
       speakLine(reply);
       return;
@@ -205,6 +218,10 @@ export default function FreeCallScreen({ settings, profile, onEnd, onSettingsCha
           personaId: persona.id,
           line: persona.number,
           language: settings.language,
+          conversationId: conversationIdRef.current,
+          onConversationId: (id: string) => {
+            conversationIdRef.current = id;
+          },
         });
       ask(systemPrompt)
         .then(async (replyText) => {
