@@ -4,6 +4,11 @@ import type { ThemeSettings } from "../../lib/theme";
 import ThemeSettingsPanel from "../ThemeSettings";
 import type { Settings } from "../../types";
 import { resolveChristmasTheme } from "../../lib/christmas";
+import {
+  AGE_CATEGORIES,
+  AGE_CATEGORY_CONFIGS,
+  type AgeCategory,
+} from "../../lib/ageCategory";
 
 interface Props {
   settings: Settings;
@@ -13,6 +18,9 @@ interface Props {
    *  stránky zůstala. Chybí-li, použije se onSave. */
   onAutoSave?: (settings: Settings) => void;
   onBack: () => void;
+  /** Věková kategorie aktivního profilu; změna nastaví režim, vzhled a tón. */
+  ageCategory?: AgeCategory | null;
+  onAgeCategory?: (category: AgeCategory) => void;
 }
 
 /**
@@ -23,7 +31,7 @@ interface Props {
  * „nefungoval" — náhled bez Uložit se při návratu/obnovení
  * ztratil). Tlačítko Uložit zůstává jako výslovné potvrzení.
  */
-export default function SettingsAppearance({ settings, onSave, onAutoSave, onBack }: Props) {
+export default function SettingsAppearance({ settings, onSave, onAutoSave, onBack, ageCategory, onAgeCategory }: Props) {
   const [theme, setTheme] = useState<ThemeSettings>(settings.theme ?? DEFAULT_THEME);
   const [christmas, setChristmas] = useState(resolveChristmasTheme(settings.christmasTheme));
   const [imageSource, setImageSource] = useState(settings.activityImageSource ?? "generated");
@@ -38,6 +46,38 @@ export default function SettingsAppearance({ settings, onSave, onAutoSave, onBac
   return (
     <div className="card">
       {/* Nadpis i poznámka o uložení jsou v ThemeSettingsPanel (UX 1.18.23). */}
+      {onAgeCategory && (
+        <fieldset className="card" style={{ marginBottom: 20 }}>
+          <legend>{sk ? "Veková kategória" : "Věková kategorie"}</legend>
+          <p className="hint-text">
+            {sk
+              ? "Nastaví režim učenia, vzhľad a tón aktívneho profilu. Predškolský režim je len s dospelým, bez AI a bez skutočného volania."
+              : "Nastaví režim učení, vzhled a tón aktivního profilu. Předškolní režim je jen s dospělým, bez AI a bez skutečného volání."}
+          </p>
+          {AGE_CATEGORIES.map((category) => {
+            const config = AGE_CATEGORY_CONFIGS[category];
+            return (
+              <label key={category} className="row" style={{ alignItems: "flex-start", padding: "10px 0" }}>
+                <input
+                  type="radio"
+                  name="age-category"
+                  value={category}
+                  checked={ageCategory === category}
+                  onChange={() => {
+                    onAgeCategory(category);
+                    setTheme(theme.custom ? { ...config.theme, custom: theme.custom, colorScheme: null } : config.theme);
+                  }}
+                />
+                <span>
+                  <b>{config.label[settings.language ?? "cs"]}</b>
+                  <br />
+                  <small>{config.hint[settings.language ?? "cs"]}</small>
+                </span>
+              </label>
+            );
+          })}
+        </fieldset>
+      )}
       <ThemeSettingsPanel value={theme} onChange={changeTheme} language={settings.language} />
       <div className="row" style={{ marginTop: 20 }}>
         <button
