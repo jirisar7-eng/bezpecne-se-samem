@@ -24,11 +24,11 @@ assert.ok(root, "kořen projektu nenalezen");
 const read = (p: string) => readFileSync(join(root as string, p), "utf8");
 
 test("1.18.8 verze", () => {
-  assert.equal(APP_VERSION, "1.20.3");
-  assert.equal(APP_VERSION_LABEL, "1.20.3 beta");
-  assert.ok(CHANGELOG[0].version.startsWith("1.20.3"));
+  assert.equal(APP_VERSION, "1.20.10");
+  assert.equal(APP_VERSION_LABEL, "1.20.10 beta");
+  assert.ok(CHANGELOG[0].version.startsWith("1.20.10"));
   const pkg = JSON.parse(read("package.json")) as { version: string };
-  assert.equal(pkg.version, "1.20.3");
+  assert.equal(pkg.version, "1.20.10");
   // Verze v podmínkách z jedné konstanty, ne natvrdo.
   const terms = read("src/components/TermsScreen.tsx");
   assert.ok(terms.includes("verze {APP_VERSION_LABEL}"));
