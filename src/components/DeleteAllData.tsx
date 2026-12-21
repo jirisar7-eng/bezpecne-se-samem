@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { clearAllData } from "../lib/localData";
+import { useEscapeLayer } from "../lib/escapeMenu";
 
 /**
  * Smazání všech lokálních dat aplikace (ROD-294/295/299/309):
@@ -12,6 +13,8 @@ import { clearAllData } from "../lib/localData";
  */
 export default function DeleteAllData() {
   const [confirmDelete, setConfirmDelete] = useState(false);
+  /* Escape menu (P3): Escape potvrzení jen zruší, nic nemaže. */
+  useEscapeLayer(confirmDelete, () => setConfirmDelete(false));
   return (
     <>
       <h3 style={{ marginTop: 24 }}>Smazat všechna data</h3>
