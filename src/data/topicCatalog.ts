@@ -9,14 +9,14 @@
  *   je v katalogu jen jako návrh ve stavu „čeká na revizi"
  *   (`contentStatus: "catalog-proposal"`), nikdy jako nový
  *   aktivní obsah. Jedinou výjimkou jsou tři už dříve vydané
- *   bezpečnostní moduly (První věta, Bezpečný domov, Emoce),
+ *   bezpečnostní moduly (Co řeknu dispečerovi, Bezpečí doma, Pocity a pomoc),
  *   které aktivní jsou a revizi mají výslovně označenou jako
  *   čekající v datech i rozhraní;
  * - aktivní téma (`contentStatus: "active"`) musí odkazovat
  *   na existující modul v `learningModules.ts` a jeho obsah
  *   rovněž čeká na revizi (`reviewStatus: "pending-review"`);
  * - tři nová bezpečná prioritní témata 1.20.0 (Počítání a
- *   tvary, Roční období a počasí, Čas a denní plán) odborné
+ *   tvary, Příroda a počasí, Můj den a hodiny) odborné
  *   schválení nevyžadují, protože neobsahují zdravotní,
  *   požární, dopravní ani jiný odborný postup; běžná obsahová
  *   revize u nich přesto čeká, stejně jako u ostatních modulů;
@@ -306,7 +306,7 @@ function topics(worldId: TopicWorldId, seeds: TopicSeed[]): CatalogTopic[] {
 const WORLD_1 = topics("bezpecnost-a-pomoc", [
   { id: "poznej-pomocniky-a-vozidla", title: L("Poznej pomocníky a vozidla", "Poznaj pomocníkov a vozidlá"), goal: L("Rozlišit hasiče, záchranáře, policii a jejich vozidla.", "Rozlíšiť hasičov, záchranárov, políciu a ich vozidlá."), from: "start", to: "start", ageFrom: 2, priority: "P0", requiresExpertReview: false, reviewArea: "special-education" },
   { id: "cisla-112-150-155-158", title: L("Čísla 112, 150, 155, 158", "Čísla 112, 150, 155, 158"), goal: L("Přiřadit číslo k situaci; v tréninku se skutečně nevolá.", "Priradiť číslo k situácii; v tréningu sa skutočne nevolá."), from: "start", to: "zaklad", ageFrom: 3, priority: "P0", requiresExpertReview: false, reviewArea: "fire-rescue" },
-  { id: "prvni-veta-dispecerovi", title: L("První věta dispečerovi", "Prvá veta dispečerovi"), goal: L("Promluvit po pozdravu, říct co a kde.", "Prehovoriť po pozdrave, povedať čo a kde."), from: "start", to: "samostatnost", ageFrom: 3, priority: "P0", requiresExpertReview: true, reviewArea: "special-education", moduleId: "prvni-veta" },
+  { id: "prvni-veta-dispecerovi", title: L("Co řeknu dispečerovi", "Čo poviem dispečerovi"), goal: L("Promluvit po pozdravu, říct co a kde.", "Prehovoriť po pozdrave, povedať čo a kde."), from: "start", to: "samostatnost", ageFrom: 3, priority: "P0", requiresExpertReview: true, reviewArea: "special-education", moduleId: "prvni-veta" },
   { id: "kde-jsem-misto-a-adresa", title: L("Kde jsem: místo a adresa", "Kde som: miesto a adresa"), goal: L("Říct adresu, orientační bod, patro nebo vchod.", "Povedať adresu, orientačný bod, poschodie alebo vchod."), from: "zaklad", to: "jistota", ageFrom: 5, priority: "P0", requiresExpertReview: false, reviewArea: "child-protection" },
   { id: "scenare-volani-pomoci", title: L("Scénáře volání pomoci", "Scenáre volania pomoci"), goal: L("Vybrat číslo, odpovídat dispečerovi a spolupracovat.", "Vybrať číslo, odpovedať dispečerovi a spolupracovať."), from: "zaklad", to: "samostatnost", ageFrom: 5, priority: "P0", requiresExpertReview: true, reviewArea: "health" },
   { id: "kdy-nevolat-tisnovou-linku", title: L("Kdy nevolat tísňovou linku", "Kedy nevolať tiesňovú linku"), goal: L("Rozlišit nouzi, informaci a vtip bez zlehčování.", "Rozlíšiť núdzu, informáciu a vtip bez zľahčovania."), from: "zaklad", to: "dospely-senior", ageFrom: 6, priority: "P1", requiresExpertReview: true, reviewArea: "other-expert" },
@@ -356,7 +356,7 @@ const WORLD_5 = topics("venku-doprava-a-priroda", [
   { id: "bourka-vitr-povoden-horko", title: L("Bouřka, vítr, povodeň, horko", "Búrka, vietor, povodeň, horúčava"), goal: L("Zvolit bezpečné místo a chování.", "Zvoliť bezpečné miesto a správanie."), from: "zaklad", to: "dospely-senior", ageFrom: 5, priority: "P1", requiresExpertReview: true, reviewArea: "fire-rescue" },
   { id: "zvirata-a-bezpecne-setkani", title: L("Zvířata a bezpečné setkání", "Zvieratá a bezpečné stretnutie"), goal: L("Nepřibližovat se bez svolení a poznat signály.", "Nepribližovať sa bez dovolenia a poznať signály."), from: "start", to: "zaklad", ageFrom: 3, priority: "P1", requiresExpertReview: false, reviewArea: "other-expert" },
   { id: "rostliny-houby-a-klistata", title: L("Rostliny, houby a klíšťata", "Rastliny, huby a kliešte"), goal: L("Neochutnávat, poznat riziko a říct dospělému.", "Neochutnávať, poznať riziko a povedať dospelému."), from: "zaklad", to: "dospely-senior", ageFrom: 6, priority: "P1", requiresExpertReview: true, reviewArea: "health" },
-  { id: "rocni-obdobi-a-pocasi", title: L("Roční období a počasí", "Ročné obdobia a počasie"), goal: L("Oblékání, změny přírody a bezpečí venku.", "Obliekanie, zmeny prírody a bezpečie vonku."), from: "start", to: "zaklad", ageFrom: 2, priority: "P1", requiresExpertReview: false, reviewArea: "none", moduleId: "rocni-obdobi-a-pocasi" },
+  { id: "rocni-obdobi-a-pocasi", title: L("Příroda a počasí", "Príroda a počasie"), goal: L("Oblékání, změny přírody a bezpečí venku.", "Obliekanie, zmeny prírody a bezpečie vonku."), from: "start", to: "zaklad", ageFrom: 2, priority: "P1", requiresExpertReview: false, reviewArea: "none", moduleId: "rocni-obdobi-a-pocasi" },
   { id: "les-ohen-a-ekologie", title: L("Les, oheň a ekologie", "Les, oheň a ekológia"), goal: L("Chovat se bezpečně a šetrně.", "Správať sa bezpečne a šetrne."), from: "zaklad", to: "jistota", ageFrom: 6, priority: "P2", requiresExpertReview: true, reviewArea: "fire-rescue" },
 ]);
 
