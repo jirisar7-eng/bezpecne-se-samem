@@ -27,6 +27,7 @@
  * /v1/installations/... bez prefixu. S adresou backendu Sama
  * (settings.ai.apiBase) nesouvisí.
  */
+import { loadLocalUsageTypes } from "./usageTypes";
 import { APP_VERSION } from "../data/version";
 import { DEFAULT_FEATURE_FLAGS, expireSensitiveFlags, type FeatureFlagKey } from "./featureFlags";
 import { fetchOrNetworkError } from "./serverAi";
@@ -500,6 +501,8 @@ export async function activateOrHeartbeat(
           appVersion,
           platform: clientPlatform(),
           ...(country ? { country } : {}),
+          // Typ užívání jen po výběru uživatele (evidence licence).
+          usageTypes: loadLocalUsageTypes(),
         }),
       });
       if (status === 403 && (data?.status === "revoked" || data?.license?.status === "revoked")) {
@@ -521,6 +524,7 @@ export async function activateOrHeartbeat(
         appVersion,
         platform: clientPlatform(),
         ...(country ? { country } : {}),
+        usageTypes: loadLocalUsageTypes(),
       }),
     });
     if (status === 403 && (data?.status === "revoked" || data?.license?.status === "revoked")) {
