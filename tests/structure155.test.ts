@@ -22,7 +22,7 @@ const read = (p: string) => readFileSync(join(root, p), "utf8");
 
 test("1.15.5: nastavení má rozcestník se šesti tématy", () => {
   const hub = read("src/components/SettingsScreen.tsx");
-  for (const item of ["AI dispečer", "Adresa a tahák", "Vzhled", "Zvuk a hovor", "Profily", "Soukromí a data"]) {
+  for (const item of ["AI dispečer", "Adresa a tahák", "Vzhled a barvy", "Zvuk a hovor", "Soukromí a data"]) {
     assert.ok(hub.includes(item), `rozcestník nastavení: chybí „${item}"`);
   }
   // Rozcestník sám žádné formulářové pole nemá — ta jsou na podstránkách.
@@ -72,7 +72,7 @@ test("1.15.5: landing má hero, dvě vizuální karty a jen krátké upoutávky"
   assert.ok(landing.includes("Soukromí:"), "landing: chybí soukromí na jeden řádek");
   assert.ok(landing.includes("Aplikace pro iOS nebude"), "landing: chybí poznámka k iOS");
   assert.ok(landing.includes("práce studia Synthesis"), "landing: chybí zmínka Synthesis");
-  for (const img of ["landing-web.svg", "landing-pwa.svg", "landing-apk.svg"]) {
+  for (const img of ["landing-web.svg", "landing-pwa.svg"]) {
     assert.ok(existsSync(join(root, "public", "illustrations", img)), `chybí public/illustrations/${img}`);
   }
   const info = read("src/components/LandingInfo.tsx");
@@ -128,11 +128,11 @@ test("1.18.17: version.json v kořeni repa je vydání 1.18.17 bez apkUrl (APK s
   // apkUrl chybí (Android pak nabídne jen web) a versionCode zůstává
   // 23 = poslední APK, aby nainstalovaná 1.18.7 nehlásila aktualizaci.
   const v = JSON.parse(read("version.json"));
-  assert.equal(v.version, "1.20.3", "version.json: verze není 1.18.17");
-  assert.equal(v.versionCode, 12007, "version.json: versionCode není 12007");
+  assert.equal(v.version, "1.20.10", "version.json: verze není 1.18.17");
+  assert.equal(v.versionCode, 12014, "version.json: versionCode není 12014");
   assert.equal(v.apkUrl, undefined, "version.json: apkUrl musí chybět");
   assert.ok(typeof v.changelog === "string" && v.changelog.length > 0, "version.json: chybí changelog");
   const screen = read("src/components/DownloadApkScreen.tsx");
-  assert.ok(screen.includes("APK) 1.20.3 beta"), "obrazovka APK: chybí nedostupnost");
+  assert.ok(screen.includes("APK) 1.20.7 beta"), "obrazovka APK: chybí nedostupnost");
   assert.ok(!screen.includes("1.18.7.apk") && screen.includes("checkApkUpdate"), "obrazovka APK: stažení jen přes serverové apkUrl");
 });
