@@ -135,7 +135,7 @@ export const ZLOMENINA: Scenario = {
   id: "zlomenina",
   seq: 14,
   icon: "🦴",
-  illustration: "illustrations/fracture.svg",
+  illustration: "images/spot/scenar-zlomenina.webp",
   safetyBefore: "Nejdřív se podívej, jestli je kolem tebe bezpečno.",
   safetyAfter: "Zůstaň u něj a nech telefon zapnutý.",
   category: "zdravi",
