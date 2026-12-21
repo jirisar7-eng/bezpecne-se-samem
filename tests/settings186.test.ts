@@ -28,29 +28,31 @@ test("1.18.6 nastavení: hub má všech 8 oddílů ve správném pořadí", () =
   const hub = read("src/components/SettingsScreen.tsx");
   // Jen nadpisy oddílů v JSX (ne komentář s mapou nahoře).
   const jsx = hub.slice(hub.indexOf("return ("));
-  const sections = ["Výuka", "Volání a AI", "Zvuk a hovor", "Klid a vzhled", "Dítě a rodina", "Rodič a účet", "Data a soukromí", "Aplikace"];
+  // Duplicity 14. 12. 2026: kategorie jsou data (CATEGORIES), Rodič a účet
+  // žije ve Více jako Účet rodiče a v nastavení se neopakuje.
+  const sections = ["Výuka", "Volání a AI", "Zvuk a jazyk", "Klid a vzhled", "Dítě a rodina", "Data a soukromí", "Aplikace"];
   let last = -1;
   for (const s of sections) {
-    const idx = jsx.indexOf(`<h3 className="section-title">${s}</h3>`);
-    assert.ok(idx > last, `hub: oddíl „${s}" chybí nebo je ve špatném pořadí`);
+    const idx = hub.indexOf(`label: "${s}"`);
+    assert.ok(idx > last, `hub: kategorie „${s}" chybí nebo je ve špatném pořadí`);
     last = idx;
   }
   // AI je pořád před adresou (1.15.1: AI první na očích).
-  assert.ok(jsx.indexOf("AI dispečer") < jsx.indexOf("Adresa a tahák"), "hub: AI není před adresou");
+  assert.ok(hub.indexOf('title: "AI dispečer"') < hub.indexOf('title: "Adresa a tahák"'), "hub: AI není před adresou");
 });
 
 test("1.18.6 nastavení: hub vede na všech 7 podstránek včetně nové stránky účtu", () => {
   const hub = read("src/components/SettingsScreen.tsx");
-  for (const page of ['"ai"', '"account"', '"address"', '"appearance"', '"sound"', '"privacy"', '"topics"']) {
-    assert.ok(hub.includes(`setPage(${page})`), `hub: nevede na podstránku ${page}`);
+  for (const page of ['"ai"', '"address"', '"appearance"', '"sound"', '"privacy"', '"topics"']) {
+    assert.ok(hub.includes(`page: ${page}`), `hub: nevede na podstránku ${page}`);
   }
-  assert.ok(hub.includes('"account"'), "hub: chybí stránka account v typu");
-  assert.ok(hub.includes("Rodič a účet"), "hub: chybí řádek Rodič a účet");
+  assert.ok(hub.includes('"account"'), "hub: chybí stránka account v typu (přímý vstup z Více)");
   assert.ok(hub.includes("Klidný režim"), "hub: chybí klidný režim ve Vzhledu");
-  assert.ok(hub.includes("Vlastní situace"), "hub: chybí vlastní situace ve Výuce");
-  assert.ok(hub.includes("Co je nového"), "hub: chybí Co je nového v oddílu Aplikace (UX 1.18.23)");
-  assert.ok(hub.includes("Podmínky užití"), "hub: chybí podmínky užití v oddílu Aplikace");
-  assert.ok(hub.includes("Kontakt"), "hub: chybí kontakt v oddílu Aplikace");
+  // Duplicity pryč: vlastní situace, Co je nového, podmínky a kontakt
+  // žijí ve Více, v nastavení se neopakují.
+  for (const gone of ["Vlastní situace", "Co je nového", "Podmínky užití", "Kontakt"]) {
+    assert.ok(!hub.includes(`title: "${gone}"`), `hub: duplicita „${gone}"`);
+  }
 });
 
 test("1.18.6 nastavení: každá stránka je právě jedno téma a má zpět do hubu", () => {
@@ -89,11 +91,12 @@ test("1.18.6 nastavení: App zapojuje nové stránky a oddíl Aplikace", () => {
   const app = read("src/App.tsx");
   const settingsStart = app.indexOf("<SettingsScreen");
   const settingsBlock = app.slice(settingsStart, app.indexOf("/>", settingsStart));
-  assert.ok(settingsBlock.includes("onChangelog"), "App: nastavení nevede na seznam změn");
-  assert.ok(settingsBlock.includes("onAppHelp"), "App: nastavení nevede na nápovědu");
+  // Duplicity 14. 12. 2026: seznam změn, nápověda, podpora a kontakt
+  // jsou ve Více; nastavení dostává jen onTerms pro stránku účtu.
   assert.ok(settingsBlock.includes("onTerms"), "App: nastavení nevede na podmínky");
-  assert.ok(settingsBlock.includes("onSupport"), "App: nastavení nevede na podporu");
-  assert.ok(settingsBlock.includes("onContact"), "App: nastavení nevede na kontakt");
+  for (const gone of ["onChangelog", "onAppHelp", "onSupport", "onContact"]) {
+    assert.ok(!settingsBlock.includes(gone), `App: duplicita ${gone} v nastavení`);
+  }
   const types = read("src/types.ts");
   assert.ok(types.includes('"account"'), "types: settings nemá section account");
   assert.ok(types.includes('section?: "ai"'), "types: settings nemá section ai");
