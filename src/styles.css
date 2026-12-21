@@ -139,27 +139,52 @@ body {
   color: var(--ink);
   font-size: var(--font-base);
   line-height: 1.5;
-  padding: 16px;
+  /* Horní safe-area (16. 12. 2026, převzato z Miniher): obsah APK/PWA
+     byl moc nahuštěný nahoře a pletl se do stavového řádku s hodinami.
+     Odsazení se odvozuje od skutečných insetů zařízení (výřez,
+     stavový řádek); na zařízení bez insetů zůstává původních 16 px.
+     V APK navíc nativní obal odsazuje WebView o insety a drží
+     tmavší šedý pruh pod hodinami (MainActivity + themes.xml). */
+  padding: calc(16px + env(safe-area-inset-top, 0px)) calc(16px + env(safe-area-inset-right, 0px)) 16px calc(16px + env(safe-area-inset-left, 0px));
 }
 h1, h2, h3 { font-family: "Nunito", "Nunito Sans", system-ui, sans-serif; }
-/* Klidný režim: žádné animace ani přechody vůbec. */
-body.calm * { transition: none !important; animation: none !important; }
+/* Klidný režim: žádné animace ani přechody vůbec. I pseudo-prvky
+   (::before/::after) — samotné * je nekryje, takže knoflík
+   přepínače (.toggle::after) v klidném režimu dál klouzal
+   (přístupnost 16. 12. 2026). */
+body.calm *, body.calm *::before, body.calm *::after { transition: none !important; animation: none !important; }
 
 /* Přístupnost (1.15.4): kdo má v systému zapnutou redukci pohybu,
    nedostane animace ani přechody — i když je klidný režim vypnutý. */
 @media (prefers-reduced-motion: reduce) {
-  * { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+  /* I pseudo-prvky: * samo ::before/::after nekryje (toggle knoflík,
+     vánoční sníh). JS smooth scroll řeší src/lib/motion.ts —
+     CSS scroll-behavior explicitní behavior:"smooth" nepřepíše. */
+  *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
 }
 
 /* Přístupnost (1.15.4): fokus musí být vidět i při ovládání klávesnicí. */
 :focus-visible { outline: 3px solid var(--blue-dark); outline-offset: 2px; }
+/* Fokus nesmí oříznout okraj obrazovky ani overflow:hidden rodič
+   (přístupnost 16. 12. 2026): spodní navigace je přilepená ke dnu
+   a okrajům, řádky Více sedí v .more-group s overflow:hidden a
+   vzorníky omalovánek v posuvné paletě — tam jde obrys dovnitř
+   prvku (offset -3px), pořád 3px v --blue-dark. */
+.bottom-nav button:focus-visible,
+.more-group .menu-row:focus-visible,
+.coloring-palette .coloring-swatch:focus-visible,
+.coloring-more .btn:focus-visible { outline-offset: -3px; }
+/* Vlastní barva v omalovánkách: skutečný input je průhledný přes
+   celý řádek (opacity:0), jeho vlastní outline by nebyl vidět —
+   fokus proto ukazuje celý řádek přes :focus-within. */
+.coloring-custom-row:focus-within { outline: 3px solid var(--blue-dark); outline-offset: 2px; }
 /* Hlavní kontejner dostává fokus programově po změně obrazovky —
    jeho vlastní obrys se nezobrazuje, aby nerušil. */
 .wrap:focus { outline: none; }
 /* Doscrollování (scrollIntoView) nesmí schovat prvek pod pevnou
    spodní navigaci (QA C-20261214-03, FAIL-2). */
 html { scroll-padding-bottom: calc(var(--bottom-nav-clearance, 78px) + 24px); }
-html { scroll-padding-top: 88px; }
+html { scroll-padding-top: calc(88px + env(safe-area-inset-top, 0px)); }
 /* Spodní mezera, aby obsah nikdy nezajel pod pevnou spodní navigaci
    (1.12.0; 1.20.1 QA: skutečná výška navigace je ikona 32 px +
    mezera + popisek + padding ≈ 73 px + safe-area, tedy víc než
@@ -216,6 +241,16 @@ h3 { font-size: 18px; margin-bottom: 8px; }
   margin-bottom: 20px;
 }
 .notice b { color: var(--warn-ink); }
+/* Učení (audit modulů/světů 14. 12. 2026): zpětná vazba a
+   nápověda jsou primární text dítěte — min. 17 px (P2-1),
+   ovládání drží .btn/.scen min. 56 px. */
+.learning-screen .notice { font-size: 17px; line-height: 1.5; }
+.learning-feedback:focus { outline: 3px solid var(--blue-dark); outline-offset: 2px; border-radius: 14px; }
+.learning-progress { height: 8px; border-radius: 99px; background: var(--border); overflow: hidden; margin: 4px 0 6px; }
+.learning-progress-bar { display: block; height: 100%; background: var(--blue); border-radius: 99px; }
+.world-icon { font-size: 30px; line-height: 1; flex-shrink: 0; width: 40px; text-align: center; }
+.topic-proposal { cursor: default; box-shadow: none; }
+.topic-status { font-weight: 700; }
 
 /* --- Ukazatel kroků (1.18.0): klidný proužek kroků nahoře — tenké
    segmenty s popisky pod nimi, žádná časomíra. Vždy všechny 3 kroky. --- */
@@ -1049,6 +1084,8 @@ input[type="number"] {
   margin: 20px 0 8px;
 }
 .menu-row {
+  text-decoration: none;
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -1112,11 +1149,20 @@ input[type="number"] {
 /* Tisk krizové karty (1.8.0): na papír jen tahák, bez navigace,
    tlačítek a rodičovské karty. Karta se vejde na jednu stránku A4. */
 @media print {
-  body { background: #fff !important; }
-  .steps, .quit-row, .app-footer, .bottom-nav, .card.parents, button { display: none !important; }
+  @page { size: A4 portrait; margin: 12mm; }
+  html, body, #root { background: #fff !important; color: #000 !important; }
+  body { padding: 0 !important; }
+  body.christmas::before, body.christmas::after { display: none !important; }
+  .steps, .quit-row, .app-footer, .bottom-nav, .card.parents, button,
+  .cookie-banner, .skip-link, .saved-toast, .update-banner, .training-nav,
+  #sam-loading { display: none !important; }
   .wrap { max-width: none; padding: 0; }
-  .card { box-shadow: none !important; border: 1px solid #999; }
-  .print-card { border: 2px solid #000; }
+  .card { background: #fff !important; color: #000 !important;
+    box-shadow: none !important; border: 1px solid #999; break-inside: avoid; }
+  .print-card { border: 2px solid #000; -webkit-print-color-adjust: exact;
+    print-color-adjust: exact; }
+  .print-card .hint-text { display: none !important; }
+  .print-card .sub, .print-card .crisis-label { color: #000 !important; }
 }
 
 /* Tabulka poskytovatelů AI (1.17.0) — nastavení, nápověda, podmínky. */
@@ -1366,7 +1412,8 @@ input[type="number"] {
 .song-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 12px; min-height: 72px; background: var(--surface); color: var(--ink); border: 1px solid var(--border); border-radius: var(--radius); }
 .song-row .path-text { flex: 1 1 auto; min-width: 0; font-weight: 700; font-size: var(--font-base); overflow-wrap: break-word; }
 .song-row .btn { flex: 0 0 auto; white-space: nowrap; width: auto; margin: 0; }
-.song-row .song-play { flex: 0 0 auto; }
+.song-row .song-img { width: 72px; height: 54px; flex: 0 0 auto; object-fit: cover; border-radius: 12px; }
+.song-play { flex: 0 0 auto; }
 .song-row .path-sub { display: block; font-weight: 400; font-size: var(--font-base); color: var(--muted); }
 .song-play { width: 56px; height: 56px; min-width: 56px; border-radius: 50%; border: none; background: var(--blue-soft); color: var(--ink); font-size: 24px; cursor: pointer; display: grid; place-items: center; }
 .song-play:active { background: var(--surface-soft); }
@@ -1381,11 +1428,17 @@ input[type="number"] {
 .volume-slider label { display: block; font-weight: 700; font-size: var(--font-base); margin-bottom: 6px; }
 .volume-slider input[type="range"] { width: 100%; min-height: 56px; accent-color: var(--blue); cursor: pointer; }
 
-/* Najdi nebezpečí (1.18.9): obrázek scény s klikacími místy. */
+/* Najdi nebezpečí: obrázek scény s klikacími místy (Jiří 14. 12. 2026).
+   Oblasti min. 56 px, souřadnice v procentech obrázku; nenalezená
+   místa jsou průhledná, nalezená mají číslo a popisek v obrázku. */
 .spot-stage { position: relative; border-radius: var(--radius); overflow: hidden; }
 .spot-img { display: block; width: 100%; height: auto; }
-.spot-dot { position: absolute; transform: translate(-50%, -50%); width: 56px; height: 56px; min-width: 56px; border-radius: 50%; border: 3px solid #fff; background: rgba(31, 122, 104, 0.85); color: #fff; font-size: 24px; font-weight: 700; cursor: pointer; display: grid; place-items: center; box-shadow: 0 2px 8px rgba(0,0,0,0.25); }
-.spot-dot.found { background: #2E7D32; }
+.spot-hotspot { position: absolute; transform: translate(-50%, -50%); width: 64px; height: 64px; min-width: 56px; min-height: 56px; border-radius: 50%; border: none; background: transparent; cursor: pointer; padding: 0; }
+.spot-hotspot:focus-visible { outline: 3px solid var(--blue, #1f6feb); outline-offset: 2px; background: rgba(31, 111, 235, 0.18); }
+.spot-badge { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 36px; height: 36px; border-radius: 50%; border: 3px solid #fff; background: #C62828; color: #fff; font-size: 19px; font-weight: 800; display: grid; place-items: center; box-shadow: 0 2px 8px rgba(0,0,0,0.35); pointer-events: none; }
+.spot-badge-safe { background: #2E7D32; }
+.spot-label { position: absolute; left: calc(50% + 22px); top: 50%; transform: translateY(-50%); max-width: 180px; background: rgba(255,255,255,0.94); color: #1a1a1a; border: 2px solid #C62828; border-radius: 10px; padding: 3px 8px; font-size: 15px; font-weight: 700; line-height: 1.25; text-align: left; pointer-events: none; box-shadow: 0 2px 8px rgba(0,0,0,0.25); }
+.spot-label-left { left: auto; right: calc(50% + 22px); text-align: right; }
 
 /* Cookies lišta (1.18.11): pevně dole nad spodní navigací,
    klidná, obě volby stejně velké. Obsah má po dobu zobrazení
@@ -1444,10 +1497,10 @@ body.christmas .card { border-color: #1F7A68; border-width: 2px; }
    13. 12. 2026): není fixed, odjede se stránkou a obsah začíná
    až pod ní včetně bezpečné zóny zařízení. */
 body.christmas { padding-top: calc(48px + env(safe-area-inset-top, 0px)); }
-html:has(body.christmas) { scroll-padding-top: 56px; }
+html:has(body.christmas) { scroll-padding-top: calc(56px + env(safe-area-inset-top, 0px)); }
 
 body.christmas::before {
-  content: ""; position: absolute; top: 0; left: 0; right: 0; height: 30px;
+  content: ""; position: absolute; top: env(safe-area-inset-top, 0px); left: 0; right: 0; height: 30px;
   pointer-events: none; z-index: 0;
   background:
     radial-gradient(circle at 14px 20px, #C23B4E 7px, #fff 8px, transparent 9px) 0 0 / 84px 30px repeat-x,
@@ -1761,7 +1814,7 @@ body.christmas .wrap-compact .card { border-width: var(--ui-border); }
 .coloring-thumb { background: #fff; color: #18332e; border: 2px solid var(--border); border-radius: 18px; padding: 10px; cursor: pointer; font: inherit; font-size: 17px; font-weight: 700; min-height: 72px; text-align: center; }
 .coloring-thumb img { width: 100%; height: auto; display: block; margin-bottom: 6px; background: #fff; border-radius: 10px; }
 .coloring-started { display: block; font-size: 17px; font-weight: 800; color: var(--blue-dark); }
-.coloring-editor { position: fixed; inset: 0; z-index: 70; background: var(--bg); color: var(--ink); display: flex; flex-direction: column; gap: 6px; padding: 8px; overflow: hidden; }
+.coloring-editor { position: fixed; inset: 0; z-index: 70; background: var(--bg); color: var(--ink); display: flex; flex-direction: column; gap: 6px; padding: calc(8px + env(safe-area-inset-top, 0px)) calc(8px + env(safe-area-inset-right, 0px)) calc(8px + env(safe-area-inset-bottom, 0px)) calc(8px + env(safe-area-inset-left, 0px)); overflow: hidden; }
 .coloring-editor-head { display: flex; align-items: center; gap: 8px; min-height: 56px; }
 .coloring-editor-head h1 { font-size: 20px; margin: 0; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .coloring-back { width: auto; min-height: 56px; padding: 8px 12px; font-size: 17px; margin: 0; flex-shrink: 0; }
@@ -1913,6 +1966,7 @@ main, header, footer, .topbar, .footer { position: relative; z-index: 1; }
   * { box-shadow: none !important; text-shadow: none !important; }
   a, button, input, select, textarea, [tabindex] { forced-color-adjust: auto; }
   :focus-visible { outline: 3px solid Highlight !important; outline-offset: 2px; }
+  .coloring-custom-row:focus-within { outline: 3px solid Highlight !important; outline-offset: 2px; }
   .card, .btn, button, input, select, textarea { border: 1px solid ButtonText !important; }
 }
 
@@ -1932,6 +1986,7 @@ main, header, footer, .topbar, .footer { position: relative; z-index: 1; }
 .settings-categories { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 12px 0; }
 .settings-category { min-height: 56px; padding: 12px; border: var(--ui-border, 1px) solid var(--border); border-radius: 14px; background: var(--surface); color: var(--ink); font: inherit; font-weight: 700; text-align: left; cursor: pointer; }
 .settings-category.active { background: var(--blue-soft); border-color: var(--blue); }
+.settings-category-lock { display: block; font-size: 15px; font-weight: 600; color: var(--muted); }
 @media (min-width: 720px) { .settings-categories { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 
 /* --- Layout Domov/Více: jednotné karty, rytmus a clearance ---
@@ -2002,7 +2057,7 @@ body.christmas { padding-top: calc(40px + env(safe-area-inset-top, 0px)); }
 
 /* --- Kompaktní Domov: mřížka dlaždic, krátké hero, banner ---
    Oprava layoutu po 1.20.2 (screenshoty vypadaly rozbitě: Domov
-   byl dlouhý seznam plnošířkových karet, První věta byla dvakrát,
+   byl dlouhý seznam plnošířkových karet, modul Co řeknu dispečerovi byl dvakrát,
    ikony se opakovaly a souhlasný banner překrýval karty).
    Učení je přímo na Domově v mřížce 2 sloupců na mobilu;
    dlaždice min. 104 px na výšku (dotyková plocha >> 56 px),
@@ -2081,3 +2136,93 @@ body.has-cookie-banner .saved-toast {
    obrazovka si přidává vlastní spodní vzduch. */
 .more-screen { padding-bottom: 12px; }
 .more-screen .menu-version:last-child { margin-bottom: 0; }
+
+/* Přesný informační prvek aktivity (Jiří 14. 12. 2026):
+   tečky/tvary/řada/hodiny/scény kreslené kódem přesně podle
+   dat, aby obrázek odpovídal otázce. Velké, klidné, bez animace. */
+.activity-visual {
+  display: flex; align-items: center; justify-content: center;
+  background: var(--surface-soft, var(--surface));
+  border: 1px solid var(--border); border-radius: 20px;
+  padding: 28px 16px; margin: 0 0 16px; min-height: 180px;
+}
+.visual-dots { display: flex; gap: 28px; flex-wrap: wrap; justify-content: center; }
+.visual-dot {
+  width: 54px; height: 54px; border-radius: 50%;
+  background: var(--blue-dark); border: 3px solid var(--ink);
+}
+.visual-compare { display: flex; gap: 20px; align-items: flex-end; flex-wrap: wrap; justify-content: center; }
+.visual-bowl { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.visual-apples { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; max-width: 128px; }
+.visual-apple {
+  width: 40px; height: 40px; border-radius: 50%;
+  background: #c0392b; border: 3px solid var(--ink); position: relative;
+}
+.visual-apple::after {
+  content: ""; position: absolute; top: -12px; left: 50%;
+  width: 5px; height: 12px; background: #6b4423; border-radius: 3px;
+}
+.visual-bowl-base {
+  width: 128px; height: 42px; background: var(--blue);
+  border: 3px solid var(--ink); border-radius: 6px 6px 75px 75px;
+}
+.visual-shape { display: inline-block; background: var(--blue); border: 4px solid var(--ink); }
+.visual-circle { border-radius: 50%; }
+.visual-square { border-radius: 10px; }
+.visual-row { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; justify-content: center; }
+.visual-question, .visual-number {
+  font-size: 52px; font-weight: 800; color: var(--ink); line-height: 1;
+  min-width: 52px; text-align: center;
+}
+.visual-clock { width: 190px; height: 190px; }
+.visual-clock-face { fill: var(--surface); stroke: var(--ink); stroke-width: 6; }
+.visual-clock-number { font-size: 26px; font-weight: 800; fill: var(--ink); }
+.visual-clock-hour { stroke: var(--ink); stroke-width: 11; stroke-linecap: round; }
+.visual-clock-minute { stroke: var(--blue-dark); stroke-width: 7; stroke-linecap: round; }
+.visual-clock-center { fill: var(--ink); }
+.visual-scene { height: 190px; max-width: 100%; }
+.visual-bottle { fill: #f4c542; stroke: var(--ink); stroke-width: 5; }
+.visual-bottle-cap { fill: #c0392b; stroke: var(--ink); stroke-width: 4; }
+.visual-bottle-label { fill: var(--surface); stroke: var(--ink); stroke-width: 4; }
+.visual-warning { fill: #f7dc6f; stroke: var(--ink); stroke-width: 4; stroke-linejoin: round; }
+.visual-warning-mark { font-size: 26px; font-weight: 900; fill: var(--ink); }
+.visual-curtain { fill: #a8c8ec; stroke: var(--ink); stroke-width: 4; }
+.visual-table { fill: #b08968; stroke: var(--ink); stroke-width: 4; }
+.visual-candle { fill: var(--surface); stroke: var(--ink); stroke-width: 4; }
+.visual-flame { fill: #f39c12; stroke: #c0392b; stroke-width: 3; }
+.visual-wick { stroke: var(--ink); stroke-width: 4; }
+.visual-stove { fill: var(--surface); stroke: var(--ink); stroke-width: 5; }
+.visual-burner { fill: none; stroke: var(--ink); stroke-width: 5; }
+.visual-smell { fill: none; stroke: #7d8a99; stroke-width: 6; stroke-linecap: round; }
+.visual-door { fill: #b08968; stroke: var(--ink); stroke-width: 5; }
+.visual-door-knob { fill: var(--ink); }
+.visual-arrow { fill: none; stroke: var(--blue-dark); stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Moduly UX (Jiří 14. 12. 2026): nadpis a průběh nikdy pod
+   lepivým tlačítkem. Hlavička modulu je jeden lepivý celek
+   (název + Ukončit + průběh) s plným pozadím stránky; ostatní
+   obrazovky učení mají ukončení v toku stránky. */
+.learning-screen .quit-row { position: static; background: transparent; padding: 0; }
+.learning-module-head { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 4px); z-index: 15; background: var(--bg); padding: 6px 0 2px; margin-bottom: 10px; }
+.learning-module-title-row { display: flex; align-items: flex-start; gap: 10px; }
+.learning-module-title-row h1 { flex: 1; min-width: 0; margin: 0; line-height: 1.2; overflow-wrap: break-word; }
+.learning-quit { flex-shrink: 0; min-height: 56px; margin-top: 0; }
+.learning-step-count { margin: 0 0 4px; }
+.learning-intro-lead { font-size: 19px; line-height: 1.45; margin-top: 0; }
+.learning-parents { margin-top: 12px; border-top: 1px solid var(--border); padding-top: 4px; }
+.learning-parents summary { min-height: 56px; display: flex; align-items: center; font-weight: 700; cursor: pointer; }
+.learning-parents p { font-size: 15px; line-height: 1.5; color: var(--muted); }
+.quit-row { background: var(--bg); }
+.learning-quit { width: auto; flex: 0 0 auto; }
+.learning-module-title-row h1 { flex: 1 1 auto; }
+
+/* Vánoční bezpečnostní připomenutí na Domově (jen prosinec,
+   statické, bez animace a blikání; text dítěte min. 17 px). */
+.home-christmas-safety {
+  margin-top: 16px; padding: 12px 14px;
+  background: var(--accent-soft); border: 1px solid var(--border);
+  border-radius: 18px; box-shadow: var(--shadow-sm);
+}
+.home-christmas-safety h3 { font-size: 18px; line-height: 1.25; margin: 0 0 6px; }
+.home-christmas-safety p { font-size: max(17px, var(--font-base)); line-height: 1.4; margin: 0 0 6px; }
+.home-christmas-safety p:last-child { margin-bottom: 0; }
