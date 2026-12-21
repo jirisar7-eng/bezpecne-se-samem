@@ -164,7 +164,7 @@ test("1.18.2 (hlas): přepínač hlasu je přímo v hovoru a mění nastavení",
 test("1.18.2 (hlas): texty o klidném režimu už nelžou", () => {
   const sound = read("src/components/settings/SettingsSound.tsx");
   assert.ok(!sound.includes("dispečer nemluví sám"), "SettingsSound: klidný režim pořád slibuje ticho");
-  assert.ok(sound.includes("Na hlas dispečera nemá vliv"), "SettingsSound: chybí pravda o klidném režimu a hlasu");
+  assert.ok(!sound.includes('aria-label="Klidný režim"'), "SettingsSound: duplicitní klidný režim (QA FAIL 4)");
   assert.ok(sound.includes("Výchozí zapnuto: dispečer mluví sám"), "SettingsSound: chybí výchozí stav hlasu");
   const help = read("src/components/help/HelpTraining.tsx");
   assert.ok(help.includes("Hlas dispečera"), "HelpTraining: chybí kapitola o hlasu dispečera");
