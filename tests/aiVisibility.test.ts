@@ -39,13 +39,15 @@ test("1.15.1: verze 1.15.1 beta v changelogu (předchozí verze)", () => {
 
 test("1.15.1: menu Více má přímou položku AI dispečer", () => {
   const more = read("src/components/MoreScreen.tsx");
-  assert.ok(more.includes("AI dispečer"), "Více: chybí položka AI dispečer");
+  assert.ok(more.includes("ai dispecer"), "Více: hledání nenajde AI dispečera v Nastavení");
   assert.ok(!more.includes("AI dispečer (Gemini)"), "Více: AI dispečer se nesmí tvářit jako Gemini");
+  // Duplicity 14. 12. 2026: AI dispečer je jen v Nastavení; ve Více je
+  // stav AI v podtitulku jediné položky Nastavení a hledání ho najde.
   assert.ok(
-    more.includes("AI dispečer") && more.includes("Zapnuto"),
-    "Více: chybí stav AI položky (P2: hodnota vpravo místo podtextu)",
+    more.includes("aiEnabled") && more.includes("zapnuto") && more.includes("ai dispecer"),
+    "Více: chybí stav AI v položce Nastavení",
   );
-  assert.ok(more.includes("onAiSettings"), "Více: chybí prop onAiSettings");
+  assert.ok(more.includes("onSettings"), "Více: chybí jediná položka Nastavení (duplicity 14. 12. 2026)");
 });
 
 test("1.15.1: landing odkazuje na AI nastavení (1.15.5: na stránce Pro rodiče)", () => {
@@ -85,7 +87,7 @@ test("1.15.1: nastavení má AI podstránku se stavem (1.15.5: první položka r
   const hub = read("src/components/SettingsScreen.tsx");
   assert.ok(hub.includes("initialSection"), "nastavení: chybí prop initialSection");
   assert.ok(hub.indexOf("AI dispečer") < hub.indexOf("Adresa a tahák"), "AI není první položka rozcestníku");
-  assert.ok(hub.includes('setPage("ai")'), "nastavení: rozcestník nevede na AI podstránku");
+  assert.ok(hub.includes('page: "ai"'), "nastavení: rozcestník nevede na AI podstránku");
 });
 
 test("1.15.1: App propojuje přímé vstupy do AI sekcí", () => {
