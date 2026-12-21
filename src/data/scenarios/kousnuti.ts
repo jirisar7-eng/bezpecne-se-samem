@@ -135,7 +135,7 @@ export const KOUSNUTI: Scenario = {
   id: "kousnuti",
   seq: 17,
   icon: "🐕",
-  illustration: "illustrations/bite.svg",
+  illustration: "images/spot/scenar-kousnuti.webp",
   safetyBefore: "Odejdi od zvířete kousek dál, kde je bezpečno.",
   safetyAfter: "Zůstaň dál od zvířete a nech telefon zapnutý — dispečer může volat zpátky.",
   category: "zdravi",
