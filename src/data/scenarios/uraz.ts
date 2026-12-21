@@ -135,7 +135,7 @@ export const URAZ: Scenario = {
   id: "uraz",
   seq: 2,
   icon: "🤕",
-  illustration: "illustrations/injury.svg",
+  illustration: "images/scenar-zraneni.webp",
   safetyBefore: "Nejdřív se podívej, jestli je kolem tebe bezpečno.",
   safetyAfter: "Zůstaň u něj a nech telefon zapnutý.",
   category: "zdravi",
