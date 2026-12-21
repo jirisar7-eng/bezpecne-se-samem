@@ -132,7 +132,7 @@ export const CIZINEC_ODVOZ: Scenario = {
   id: "cizinec-odvoz",
   seq: 20,
   icon: "🚗",
-  illustration: "illustrations/cizinec-odvoz.svg",
+  illustration: "images/spot/scenar-cizinec-odvoz.webp",
   safetyBefore: "Nechoď k autu. Nesedej si.",
   safetyAfter: "Jdi pryč, k lidem nebo do obchodu, a řekni to někomu dospělému. Nech telefon zapnutý.",
   category: "bezpecnost",
