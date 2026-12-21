@@ -229,9 +229,9 @@ test("1.18.21 regrese: Cesta pokroku na Profilech se zalomí uvnitř karty", () 
 });
 
 test("1.18.21: verze konzistentní", () => {
-  assert.equal(APP_VERSION, "1.20.3");
-  assert.equal(APP_VERSION_LABEL, "1.20.3 beta");
-  assert.ok(CHANGELOG[0].version.startsWith("1.20.3"));
+  assert.equal(APP_VERSION, "1.20.10");
+  assert.equal(APP_VERSION_LABEL, "1.20.10 beta");
+  assert.ok(CHANGELOG[0].version.startsWith("1.20.10"));
   const pkg = JSON.parse(read("package.json"));
-  assert.equal(pkg.version, "1.20.3");
+  assert.equal(pkg.version, "1.20.10");
 });
