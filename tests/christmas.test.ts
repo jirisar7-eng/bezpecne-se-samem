@@ -25,12 +25,28 @@ test("vánoční vzhled: statický, bez animací, přepínač ve Vzhledu", () =>
   assert.ok(sam.includes("sam-hat"));
 });
 
-test("čepice sedí na hlavě: kreslí se až nad hlavou a vejde se do viewBoxu", () => {
+test("čepice sedí na hlavě: překryv nad WebP Samem a vejde se do viewBoxu", () => {
   const sam = readFileSync("src/components/SamMascot.tsx", "utf8");
-  const head = sam.indexOf('<circle cx="100" cy="92" r="62"');
+  const head = sam.indexOf("images/sam-hlava.webp");
   const hat = sam.indexOf("sam-hat");
-  assert.ok(head >= 0 && hat > head, "čepice musí být až za hlavou, jinak ji hlava překryje");
-  const hatSvg = sam.slice(hat, sam.indexOf("</g>", hat));
+  assert.ok(head >= 0 && hat > head, "čepice musí být až za obrázkem hlavy, jinak ji hlava překryje");
+  const hatSvg = sam.slice(hat, sam.indexOf("</svg>", hat));
   assert.ok(!/\s-\d/.test(hatSvg), "žádné záporné souřadnice (ořez viewBoxem)");
   assert.ok(hatSvg.includes('cx="175" cy="49" r="12"'), "bambule uvnitř viewBoxu");
+});
+
+test("vánoční bezpečnostní připomenutí na Domově jen v prosinci, CZ+SK", () => {
+  const home = readFileSync("src/components/HomeScreen.tsx", "utf8");
+  assert.ok(home.includes("isChristmasSeason()"), "karta jen v prosinci");
+  assert.ok(home.includes("home-christmas-safety"));
+  assert.ok(home.includes("Svíčku zapaluje a zhasíná jen někdo dospělý"));
+  assert.ok(home.includes("Sviečku zapaľuje a zhasína len niekto dospelý"));
+  assert.ok(home.includes("150 nebo 112"));
+  assert.ok(home.includes("150 alebo 112"));
+  // Trénink tísňových hovorů zůstává před kartou.
+  assert.ok(home.indexOf("Trénink tísňových hovorů") < home.indexOf("home-christmas-safety"));
+  const css = readFileSync("src/styles.css", "utf8");
+  const card = css.slice(css.indexOf(".home-christmas-safety"));
+  assert.ok(card.includes("max(17px"), "text dítěte min. 17 px");
+  assert.ok(!/animation/.test(card.slice(0, 600)), "bez animace");
 });
