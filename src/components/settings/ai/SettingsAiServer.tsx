@@ -23,6 +23,16 @@ export default function SettingsAiServer({ form, onBack }: Props) {
         a nic se na server neukládá. Aplikace funguje plně i bez účtu,
         jen lokálně.
       </p>
+      <p className="hint" role="status">
+        Volný hovor s AI je dočasně vypnutý a server to vynucuje i pro
+        přímé volání API. AI smí jen přeformulovat schválené odpovědi
+        vestavěných českých scénářů; slovenština a vlastní scénáře
+        používají dočasně připravený deterministický text, dokud
+        nebude odborně revidovaný slovenský katalog schválených
+        odpovědí. (Voľný hovor je dočasne vypnutý a server to
+        vynucuje aj pre priame volanie API; slovenčina a vlastné
+        scenáre používajú pripravený text.)
+      </p>
       <label htmlFor="set-apibase">Adresa backendu (prázdné = stejný web, na kterém běží aplikace)</label>
       <input
         type="text"
