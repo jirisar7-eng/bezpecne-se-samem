@@ -132,7 +132,7 @@ export const VLOUPANI: Scenario = {
   id: "vloupani",
   seq: 19,
   icon: "🚨",
-  illustration: "illustrations/vloupani.svg",
+  illustration: "images/scenar-vloupani.webp",
   safetyBefore: "Zůstaň, kde jsi. Nechoď k němu.",
   safetyAfter: "Zůstaň, kde jsi, nechoď ven, když je u dveří, a nech telefon zapnutý.",
   category: "bezpecnost",
