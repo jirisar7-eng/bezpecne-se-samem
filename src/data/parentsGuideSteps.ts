@@ -63,7 +63,7 @@ export const GUIDE_STEPS: GuideStep[] = [
         text: "Hvězdičky a pokrok patří tomu, kdo trénoval — děti se pak nepřepisují navzájem. Profil si dítě přepne samo, bez PINu; přidávat, upravovat a mazat profily může jen rodič po odemčení PINem. Poslední profil smazat nejde.",
       },
     ],
-    where: "Více → Nastavení → Profily (správa jen po odemčení PINem); přepnutí i ze spodního menu „Profily“.",
+    where: "Více → Profily dětí (správa jen po odemčení PINem); přepnutí i ze spodního menu „Profily“.",
   },
   {
     id: "address",
