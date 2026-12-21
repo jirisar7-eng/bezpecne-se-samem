@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { useEscapeLayer } from "../lib/escapeMenu";
 import {
   SAFETY_EXIT_ACTIVE,
   SAFETY_EXIT_NUMBERS,
@@ -25,6 +26,12 @@ interface Props {
 export default function SafetyExit({ settings, onExitToHome }: Props) {
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState<SafetyExitNumber | null>(null);
+  /* Escape menu (P3): Escape nejdřív zruší výběr čísla, jinak
+     zavře dialog zpět na tlačítko — nikdy nevolá ani neukončuje
+     trénink. Dokud je funkce neaktivní, vrstva se neregistruje. */
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  useEscapeLayer(SAFETY_EXIT_ACTIVE && open && selected !== null, () => setSelected(null));
+  useEscapeLayer(SAFETY_EXIT_ACTIVE && open, () => setOpen(false), () => triggerRef.current);
   if (!SAFETY_EXIT_ACTIVE) return null;
 
   const country = settings?.country ?? "cz";
@@ -33,7 +40,7 @@ export default function SafetyExit({ settings, onExitToHome }: Props) {
 
   if (!open) {
     return (
-      <button type="button" className="btn ghost" style={{ minHeight: 56 }} onClick={() => setOpen(true)}>
+      <button ref={triggerRef} type="button" className="btn ghost" style={{ minHeight: 56 }} onClick={() => setOpen(true)}>
         Je to skutečné
       </button>
     );
