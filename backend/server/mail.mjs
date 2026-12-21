@@ -30,7 +30,13 @@
  *                 se ověřuje proti systémovým CA jako dosud.
  *                 Soubor patří jen na server, nikdy do Gitu.
  *   APP_BASE_URL  základ adresy aplikace pro odkaz v reset e-mailu
- *                 (výchozí https://zachranar.tatovacesta.cz/app/)
+ *                 (výchozí https://zachranar.tatovacesta.cz/app/);
+ *                 musí být absolutní https URL bez přihlašovacích
+ *                 údajů, query a fragmentu — jinak se e-maily
+ *                 fail-closed neodesílají (P1-5, 14. 12. 2026)
+ *   PUBLIC_BASE_URL volitelný origin veřejného webu pro odkazy
+ *                 mimo /app/ (ověření žádosti o licenci); absolutní
+ *                 https URL bez cesty, výchozí origin z APP_BASE_URL
  *
  * Bez SMTP_HOST + SMTP_FROM je odesílání tiše vypnuté a všechny
  * funkce běží jako dosud. Částečná konfigurace (USER bez PASS,
@@ -47,6 +53,28 @@ import { randomBytes } from "node:crypto";
 export const SMTP_TIMEOUT_MS = 10_000;
 
 const DEFAULT_APP_BASE_URL = "https://zachranar.tatovacesta.cz/app/";
+export const LICENSE_VERIFY_TOKEN_TTL_DAYS = 7;
+export const TEACHER_INVITE_TOKEN_TTL_DAYS = 14;
+
+/**
+ * Validace základu adresy pro odkazy v e-mailech (P1-5): jen
+ * absolutní https URL bez přihlašovacích údajů, query a
+ * fragmentu. Vrací normalizovanou adresu, nebo null (fail
+ * closed — relativní odkaz se nikdy neodešle).
+ */
+function validHttpsBase(value, { allowPath }) {
+  try {
+    const url = new URL(String(value ?? "").trim());
+    if (url.protocol !== "https:" || !url.hostname) return null;
+    if (url.username || url.password || url.search || url.hash) return null;
+    if (!allowPath && url.pathname !== "/" && url.pathname !== "") return null;
+    return allowPath
+      ? `${url.origin}${url.pathname.replace(/\/+$/, "")}/`
+      : url.origin;
+  } catch {
+    return null;
+  }
+}
 
 /** Adresa bez zobrazovaného jména: "Jméno <a@b.cz>" → "a@b.cz". */
 export function addressOf(value) {
@@ -82,9 +110,26 @@ export function parseMailConfig(env = process.env, adminEmails = []) {
   const secureRaw = get("SMTP_SECURE").toLowerCase();
   const tlsCaFile = get("SMTP_TLS_CA_FILE");
   const portRaw = get("SMTP_PORT");
-  const appBaseUrl = get("APP_BASE_URL") || DEFAULT_APP_BASE_URL;
+  const appBaseUrlRaw = get("APP_BASE_URL") || DEFAULT_APP_BASE_URL;
+  const appBaseUrl = validHttpsBase(appBaseUrlRaw, { allowPath: true });
+  const publicBaseUrlRaw = get("PUBLIC_BASE_URL");
+  const publicBaseUrl = publicBaseUrlRaw
+    ? validHttpsBase(publicBaseUrlRaw, { allowPath: false })
+    : appBaseUrl
+      ? new URL(appBaseUrl).origin
+      : null;
 
   const warnings = [];
+  if (!appBaseUrl) {
+    warnings.push(
+      "APP_BASE_URL není platná absolutní https adresa — odesílání e-mailů je vypnuté.",
+    );
+  }
+  if (publicBaseUrlRaw && !publicBaseUrl) {
+    warnings.push(
+      "PUBLIC_BASE_URL není platná absolutní https adresa bez cesty — odesílání e-mailů je vypnuté.",
+    );
+  }
   const anySmtp =
     host || from || user || pass || adminToRaw || secureRaw || portRaw || tlsCaFile;
 
@@ -112,20 +157,20 @@ export function parseMailConfig(env = process.env, adminEmails = []) {
         "SMTP není nastavené celé (chybí SMTP_HOST nebo SMTP_FROM) — odesílání e-mailů je vypnuté.",
       );
     }
-    return { enabled: false, warnings, appBaseUrl };
+    return { enabled: false, warnings, appBaseUrl, publicBaseUrl };
   }
   if (!isPlausibleAddress(from)) {
     warnings.push("SMTP_FROM není platná e-mailová adresa — odesílání e-mailů je vypnuté.");
-    return { enabled: false, warnings, appBaseUrl };
+    return { enabled: false, warnings, appBaseUrl, publicBaseUrl };
   }
   if ((user && !pass) || (!user && pass)) {
     warnings.push(
       "SMTP_USER a SMTP_PASS musí být nastavené spolu — odesílání e-mailů je vypnuté.",
     );
-    return { enabled: false, warnings, appBaseUrl };
+    return { enabled: false, warnings, appBaseUrl, publicBaseUrl };
   }
   if (warnings.length > 0) {
-    return { enabled: false, warnings, appBaseUrl };
+    return { enabled: false, warnings, appBaseUrl, publicBaseUrl };
   }
 
   let adminTo = parseAddressList(adminToRaw);
@@ -150,13 +195,13 @@ export function parseMailConfig(env = process.env, adminEmails = []) {
       warnings.push(
         "SMTP_TLS_CA_FILE nejde přečíst nebo není PEM certifikát — odesílání e-mailů je vypnuté.",
       );
-      return { enabled: false, warnings, appBaseUrl };
+      return { enabled: false, warnings, appBaseUrl, publicBaseUrl };
     }
   }
 
   let ehloName = "zachranar.tatovacesta.cz";
   try {
-    ehloName = new URL(appBaseUrl).hostname || ehloName;
+    ehloName = new URL(appBaseUrl || DEFAULT_APP_BASE_URL).hostname || ehloName;
   } catch {
     // Neplatná APP_BASE_URL — EHLO pojede s výchozím jménem.
   }
@@ -173,15 +218,27 @@ export function parseMailConfig(env = process.env, adminEmails = []) {
     fromAddress: addressOf(from),
     adminTo,
     appBaseUrl,
+    publicBaseUrl,
     ehloName,
     tlsCa,
   };
 }
 
-/** Odkaz na dokončení resetu hesla v aplikaci. */
+function appBase(config) {
+  return validHttpsBase(config?.appBaseUrl || DEFAULT_APP_BASE_URL, { allowPath: true });
+}
+function publicBase(config) {
+  if (config?.publicBaseUrl) {
+    return validHttpsBase(config.publicBaseUrl, { allowPath: false });
+  }
+  const app = appBase(config);
+  return app ? new URL(app).origin : null;
+}
+
+/** Odkaz na dokončení resetu hesla v aplikaci (null = neposílat). */
 export function resetLink(config, token) {
-  const base = String(config.appBaseUrl || DEFAULT_APP_BASE_URL).replace(/\/+$/, "");
-  return `${base}/?reset=${encodeURIComponent(token)}`;
+  const base = appBase(config);
+  return base ? `${base}?reset=${encodeURIComponent(token)}` : null;
 }
 
 /**
@@ -192,8 +249,31 @@ export function resetLink(config, token) {
  * /api/auth/verify-email a fragment z adresy smaže.
  */
 export function verificationLink(config, token) {
-  const base = String(config.appBaseUrl || DEFAULT_APP_BASE_URL).replace(/\/+$/, "");
-  return `${base}/#overeni=${encodeURIComponent(token)}`;
+  const base = appBase(config);
+  return base ? `${base}#overeni=${encodeURIComponent(token)}` : null;
+}
+
+/**
+ * Odkaz na ověření e-mailu žádosti o licenci (P1-5): stránka je
+ * v kořenu webu (ne v /app/), token ve fragmentu jako u ověření
+ * účtu — neskončí v logu proxy. SK varianta míří na /sk/.
+ * Null při neplatném základu adresy = e-mail se neodešle.
+ */
+export function licenseVerifyLink(config, token, language) {
+  const base = publicBase(config);
+  if (!base) return null;
+  const prefix = normalizeMailLanguage(language) === "sk" ? "/sk" : "";
+  return `${base}${prefix}/zadost-o-licenci.html#overeni=${encodeURIComponent(token ?? "")}`;
+}
+
+/**
+ * Odkaz na přijetí pozvánky učitele (P1-5): absolutní adresa
+ * aplikace, token ve fragmentu; klient ho přečte a z adresy
+ * odstraní. Null při neplatném základu = e-mail se neodešle.
+ */
+export function teacherInviteLink(config, token) {
+  const base = appBase(config);
+  return base ? `${base}#pozvanka-ucitele=${encodeURIComponent(token ?? "")}` : null;
 }
 
 /**
@@ -259,12 +339,8 @@ export function resetEmailTemplate(language, link) {
  * osobní údaj; stránka si stav načte až po přihlášení účtu.
  */
 export function volunteerAgreementLink(config, language) {
-  let origin = "https://zachranar.tatovacesta.cz";
-  try {
-    origin = new URL(config.appBaseUrl || DEFAULT_APP_BASE_URL).origin;
-  } catch {
-    // Neplatná APP_BASE_URL — použije se výchozí doména.
-  }
+  const origin = publicBase(config);
+  if (!origin) return null;
   const prefix = normalizeMailLanguage(language) === "sk" ? "/sk" : "";
   return `${origin}${prefix}/e-smlouva-dobrovolnika.html`;
 }
@@ -285,6 +361,11 @@ export function volunteerConfirmationEmailTemplate(language, { version, accepted
         "(dobrovoľnícky kódex a dohoda o dobrovoľníckej",
         "spolupráci) v projekte Bezpečne so Samom.",
         "Nič netreba tlačiť ani posielať poštou.",
+        "",
+        "E-zmluva zatiaľ nie je aktívna: čaká na schválenie",
+        "administrátorom dobrovoľníkov. O rozhodnutí vám",
+        "pošleme ďalší e-mail. Rolu ani prístup do administrácie",
+        "možno získať až po schválení.",
         "",
         `Verzia dokumentov: ${version}`,
         `Čas súhlasu (UTC): ${acceptedAt}`,
@@ -315,6 +396,11 @@ export function volunteerConfirmationEmailTemplate(language, { version, accepted
       "spolupráci) v projektu Bezpečně se Samem.",
       "Nic není potřeba tisknout ani posílat poštou.",
       "",
+      "E-smlouva zatím není aktivní: čeká na schválení",
+      "administrátorem dobrovolníků. O rozhodnutí vám",
+      "pošleme další e-mail. Roli ani přístup do administrace",
+      "lze získat až po schválení.",
+      "",
       `Verze dokumentů: ${version}`,
       `Čas souhlasu (UTC): ${acceptedAt}`,
       `Otisk znění (SHA-256): ${documentHash}`,
@@ -325,6 +411,88 @@ export function volunteerConfirmationEmailTemplate(language, { version, accepted
       link,
       "",
       "Souhlas můžete kdykoli odvolat na stejné stránce.",
+      "Jde o návrh znění; právní platnost e-smlouvy musí",
+      "potvrdit advokát.",
+      "",
+      "Bezpečně se Samem",
+      "https://zachranar.tatovacesta.cz",
+      "",
+    ].join("\n"),
+  };
+}
+
+
+/**
+ * Šablona rozhodnutí administrátora o e-smlouvě (cs/sk):
+ * schváleno / zamítnuto s důvodem. Jen verze, čas rozhodnutí,
+ * důvod (u zamítnutí) a odkaz na stav — žádné citlivé údaje.
+ */
+export function volunteerDecisionEmailTemplate(language, { status, version, decidedAt, decisionReason, link }) {
+  const approved = status === "approved";
+  if (normalizeMailLanguage(language) === "sk") {
+    return {
+      subject: approved
+        ? "Bezpečne so Samom — e-zmluva dobrovoľníka schválená"
+        : "Bezpečne so Samom — e-zmluva dobrovoľníka zamietnutá",
+      text: [
+        "Dobrý deň,",
+        "",
+        approved
+          ? "administrátor dobrovoľníkov schválil vašu e-zmluvu dobrovoľníka (dobrovoľnícky kódex a dohoda o dobrovoľníckej spolupráci) v projekte Bezpečne so Samom. E-zmluva je teraz aktívna."
+          : "administrátor dobrovoľníkov zamietol vašu e-zmluvu dobrovoľníka (dobrovoľnícky kódex a dohoda o dobrovoľníckej spolupráci) v projekte Bezpečne so Samom. E-zmluva nie je aktívna.",
+        ...(approved ? [] : ["", `Dôvod zamietnutia: ${decisionReason ?? "—"}`,
+          "E-zmluvu môžete po odstránení dôvodu podať znovu na tej istej stránke."]),
+        "",
+        `Verzia dokumentov: ${version}`,
+        `Čas rozhodnutia (UTC): ${decidedAt}`,
+        "",
+        "Stav e-zmluvy a kópiu (TXT/PDF) nájdete po prihlásení",
+        "do svojho účtu tu:",
+        "",
+        link,
+        "",
+        ...(approved
+          ? ["Prípadnú dobrovoľnícku rolu vám pridelí administrátor",
+             "po splnení školenia podľa roly. Súhlas môžete kedykoľvek",
+             "odvolať na tej istej stránke."]
+          : ["Ak s rozhodnutím nesúhlasíte, ozvite sa koordinátorovi",
+             "cez kontaktnú stránku projektu."]),
+        "Ide o návrh znenia; právnu platnosť e-zmluvy musí",
+        "potvrdiť advokát.",
+        "",
+        "Bezpečne so Samom",
+        "https://zachranar.tatovacesta.cz",
+        "",
+      ].join("\n"),
+    };
+  }
+  return {
+    subject: approved
+      ? "Bezpečně se Samem — e-smlouva dobrovolníka schválena"
+      : "Bezpečně se Samem — e-smlouva dobrovolníka zamítnuta",
+    text: [
+      "Dobrý den,",
+      "",
+      approved
+        ? "administrátor dobrovolníků schválil vaši e-smlouvu dobrovolníka (dobrovolnický kodex a dohoda o dobrovolnické spolupráci) v projektu Bezpečně se Samem. E-smlouva je nyní aktivní."
+        : "administrátor dobrovolníků zamítl vaši e-smlouvu dobrovolníka (dobrovolnický kodex a dohoda o dobrovolnické spolupráci) v projektu Bezpečně se Samem. E-smlouva není aktivní.",
+      ...(approved ? [] : ["", `Důvod zamítnutí: ${decisionReason ?? "—"}`,
+        "E-smlouvu můžete po odstranění důvodu podat znovu na stejné stránce."]),
+      "",
+      `Verze dokumentů: ${version}`,
+      `Čas rozhodnutí (UTC): ${decidedAt}`,
+      "",
+      "Stav e-smlouvy a kopii (TXT/PDF) najdete po přihlášení",
+      "do svého účtu zde:",
+      "",
+      link,
+      "",
+      ...(approved
+        ? ["Případnou dobrovolnickou roli vám přidělí administrátor",
+           "po splnění školení podle role. Souhlas můžete kdykoli",
+           "odvolat na stejné stránce."]
+        : ["Pokud s rozhodnutím nesouhlasíte, ozvěte se koordinátorovi",
+           "přes kontaktní stránku projektu."]),
       "Jde o návrh znění; právní platnost e-smlouvy musí",
       "potvrdit advokát.",
       "",
@@ -699,6 +867,63 @@ export function sendMail(config, message, { timeoutMs = SMTP_TIMEOUT_MS } = {}) 
   });
 }
 
+
+/** Šablona ověření e-mailu žádosti o licenci (cs/sk, platnost 7 dní). */
+export function licenseVerifyEmailTemplate(language, { link, organizationName, usageType }) {
+  const sk = normalizeMailLanguage(language) === "sk";
+  return {
+    subject: sk
+      ? "[Bezpečne so Samom] Overte e-mail žiadosti o licenciu"
+      : "[Bezpečně se Samem] Ověřte e-mail žádosti o licenci",
+    text: sk
+      ? [
+          "Dobrý deň,", "",
+          `pre žiadosť o bezplatnú licenciu (${usageType}) pre ${organizationName} prosím overte tento e-mail:`,
+          link, "",
+          `Odkaz platí ${LICENSE_VERIFY_TOKEN_TTL_DAYS} dní a dá sa použiť len raz. Po vypršaní si na stránke žiadosti môžete poslať nový odkaz; starý tým prestane platiť.`,
+          "Bez overenia e-mailu licenciu schváliť nejde. Škola sa registruje školským e-mailom na doméne školy.",
+          "", "Bezpečne so Samom",
+        ].join("\n")
+      : [
+          "Dobrý den,", "",
+          `pro žádost o bezplatnou licenci (${usageType}) pro ${organizationName} prosím ověřte tento e-mail:`,
+          link, "",
+          `Odkaz platí ${LICENSE_VERIFY_TOKEN_TTL_DAYS} dní a jde použít jen jednou. Po vypršení si na stránce žádosti můžete poslat nový odkaz; starý tím přestane platit.`,
+          "Bez ověření e-mailu licenci schválit nejde. Škola se registruje školním e-mailem na doméně školy.",
+          "", "Bezpečně se Samem",
+        ].join("\n"),
+  };
+}
+
+/** Šablona pozvánky učitele (cs/sk, platnost 14 dní). */
+export function teacherInviteEmailTemplate(language, { link, organizationName }) {
+  const sk = normalizeMailLanguage(language) === "sk";
+  return {
+    subject: sk
+      ? "[Bezpečne so Samom] Pozvánka do školskej licencie"
+      : "[Bezpečně se Samem] Pozvánka do školní licence",
+    text: sk
+      ? [
+          "Dobrý deň,", "",
+          `správca školy ${organizationName} vás pozýva ako učiteľa do Bezpečne so Samom.`,
+          "Pozvánku prijmete po prihlásení overeným účtom s rovnakým e-mailom:",
+          link, "",
+          `Odkaz platí ${TEACHER_INVITE_TOKEN_TTL_DAYS} dní. Po vypršaní požiadajte správcu školy o nové pozvanie; starý odkaz tým prestane platiť.`,
+          "Účet zostáva spojený so školskou licenciou a podlieha pravidlám školy pre prácu s AI.",
+          "", "Bezpečne so Samom",
+        ].join("\n")
+      : [
+          "Dobrý den,", "",
+          `správce školy ${organizationName} vás zve jako učitele do Bezpečně se Samem.`,
+          "Pozvánku přijmete po přihlášení ověřeným účtem se stejným e-mailem:",
+          link, "",
+          `Odkaz platí ${TEACHER_INVITE_TOKEN_TTL_DAYS} dní. Po vypršení požádejte správce školy o nové pozvání; starý odkaz tím přestane platit.`,
+          "Účet zůstává spojený se školní licencí a podléhá pravidlům školy pro práci s AI.",
+          "", "Bezpečně se Samem",
+        ].join("\n"),
+  };
+}
+
 /**
  * Mailer pro server.mjs: když je odesílání vypnuté, všechny metody
  * tiše vrátí false. Chyby odeslání se logují bez obsahu zprávy
@@ -725,6 +950,7 @@ export function createMailer(config, logger = console) {
     /** Odkaz na reset hesla rodiči (platnost tokenu 1 hodina, jazyk cs/sk). */
     sendResetEmail(email, token, language) {
       const link = resetLink(config, token);
+      if (!link) return Promise.resolve(false);
       const tpl = resetEmailTemplate(language, link);
       return safeSend("reset hesla", { to: email, subject: tpl.subject, text: tpl.text });
     },
@@ -732,6 +958,7 @@ export function createMailer(config, logger = console) {
     /** Odkaz na ověření e-mailu účtu rodiče (platnost 24 hodin, jazyk cs/sk). */
     sendVerificationEmail(email, token, language) {
       const link = verificationLink(config, token);
+      if (!link) return Promise.resolve(false);
       const tpl = verificationEmailTemplate(language, link);
       return safeSend("ověření e-mailu", { to: email, subject: tpl.subject, text: tpl.text });
     },
@@ -753,6 +980,112 @@ export function createMailer(config, logger = console) {
         to: email,
         subject: tpl.subject,
         text: tpl.text,
+      });
+    },
+
+    /**
+     * Rozhodnutí administrátora o e-smlouvě na e-mail účtu
+     * (cs/sk podle jazyka souhlasu). Bez SMTP i při chybě
+     * false — rozhodnutí tím nepadá, stav je na stránce.
+     */
+    /** Výsledek žádosti o navýšení limitu profilů (zdarma). */
+    sendProfileLimitDecisionEmail(email, { status, requestedCount, decisionReason } = {}) {
+      const approved = status === "approved";
+      return safeSend("rozhodnutí o limitu profilů", {
+        to: email,
+        subject: approved
+          ? "[Bezpečně se Samem] Limit profilů jsme navýšili"
+          : "[Bezpečně se Samem] Žádost o navýšení limitu profilů",
+        text: [
+          "Dobrý den,",
+          "",
+          approved
+            ? `limit dětských profilů na vašem účtu jsme zdarma navýšili na ${requestedCount}.`
+            : `žádost o navýšení limitu dětských profilů na ${requestedCount} jsme bohužel neschválili.`,
+          decisionReason ? `Důvod: ${decisionReason}` : "",
+          "",
+          "Komunikace s uživateli běží přes ticket systém v aplikaci.",
+          "",
+          "Bezpečně se Samem",
+        ].filter(Boolean).join("\n"),
+      });
+    },
+
+    /** Ověření e-mailu žádosti o licenci (platnost odkazu 7 dní, cs/sk). */
+    sendLicenseVerifyEmail(email, { token, organizationName, usageType, language } = {}) {
+      const link = licenseVerifyLink(config, token, language);
+      if (!link) return Promise.resolve(false);
+      const tpl = licenseVerifyEmailTemplate(language, { link, organizationName, usageType });
+      return safeSend("ověření žádosti o licenci", { to: email, subject: tpl.subject, text: tpl.text });
+    },
+
+    /** Pozvánka učitele do školní licence (platnost 14 dní, cs/sk). */
+    sendTeacherInviteEmail(email, { token, organizationName, language } = {}) {
+      const link = teacherInviteLink(config, token);
+      if (!link) return Promise.resolve(false);
+      const tpl = teacherInviteEmailTemplate(language, { link, organizationName });
+      return safeSend("pozvánka učitele", { to: email, subject: tpl.subject, text: tpl.text });
+    },
+
+    /** Výsledek žádosti o licenci škola/kroužek/organizace. */
+    sendLicenseDecisionEmail(email, { status, usageType, organizationName, decisionReason } = {}) {
+      const approved = status === "approved";
+      const label = { school: "škola / školka", club: "kroužek", organization: "organizace" }[usageType] ?? usageType;
+      return safeSend("rozhodnutí o licenci", {
+        to: email,
+        subject: approved
+          ? "[Bezpečně se Samem] Licenci jsme schválili"
+          : "[Bezpečně se Samem] Žádost o licenci",
+        text: [
+          "Dobrý den,",
+          "",
+          approved
+            ? `bezplatnou licenci pro užívání (${label}) pro ${organizationName} jsme schválili. Po přihlášení účtem s tímto e-mailem platí zvýšený limit profilů.`
+            : `žádost o bezplatnou licenci pro užívání (${label}) pro ${organizationName} jsme bohužel neschválili. Domácí licence s limitem 5 profilů zůstává dostupná okamžitě.`,
+          decisionReason ? `Důvod: ${decisionReason}` : "",
+          "",
+          "Licence je zdarma, žádný poplatek se neplatí.",
+          "",
+          "Bezpečně se Samem",
+        ].filter(Boolean).join("\n"),
+      });
+    },
+
+    sendVolunteerDecisionEmail(email, agreement) {
+      const language = agreement?.language;
+      const tpl = volunteerDecisionEmailTemplate(language, {
+        status: agreement?.status ?? "",
+        version: agreement?.version ?? "",
+        decidedAt: agreement?.decidedAt ?? "",
+        decisionReason: agreement?.decisionReason ?? null,
+        link: volunteerAgreementLink(config, language),
+      });
+      return safeSend("rozhodnutí o e-smlouvě", {
+        to: email,
+        subject: tpl.subject,
+        text: tpl.text,
+      });
+    },
+
+    /**
+     * Odpověď na ticket dospělému odesílateli (moderator+ přes
+     * ticket systém; nikdy dítěti, žádný soukromý kontakt mimo
+     * systém). Podpis role, ne osobní e-mail dobrovolníka.
+     */
+    sendTicketReplyEmail(email, { ticketId, body, roleLabel } = {}) {
+      return safeSend("odpověď na ticket", {
+        to: email,
+        subject: "[Bezpečně se Samem] Odpověď na váš dotaz",
+        text: [
+          "Dobrý den,",
+          "",
+          String(body ?? "").trim(),
+          "",
+          `Ticket #${ticketId} · odpověděl dobrovolník (${roleLabel || "podpora"}) přes ticket systém Bezpečně se Samem.`,
+          "Na tento e-mail prosím neodpovídejte soukromě; další dotaz pošlete přes kontaktní formulář v aplikaci.",
+          "",
+          "Bezpečně se Samem",
+        ].join("\n"),
       });
     },
 

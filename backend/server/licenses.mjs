@@ -33,6 +33,7 @@ import {
   verify,
 } from "node:crypto";
 import { isValidEmail } from "./auth.mjs";
+import { normalizeUsageTypes, parseUsageTypes } from "./usageTypes.mjs";
 
 export const LICENSE_PRODUCT_ID = "BEZPECNE_SE_SAMEM";
 export const LICENSE_EDITIONS = ["COMMUNITY", "GRANTED_PARTNER"];
@@ -70,7 +71,8 @@ export function createLicenseTables(db) {
       issued_at TEXT NOT NULL,
       expires_at TEXT,
       revoked_at TEXT,
-      created_by TEXT
+      created_by TEXT,
+      usage_types TEXT
     );
     CREATE INDEX IF NOT EXISTS idx_licenses_issued ON licenses(issued_at);
     CREATE TABLE IF NOT EXISTS license_keys (
@@ -79,6 +81,8 @@ export function createLicenseTables(db) {
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
   `);
+  const licCols = new Set(db.prepare("PRAGMA table_info(licenses)").all().map((c) => c.name));
+  if (!licCols.has("usage_types")) db.exec("ALTER TABLE licenses ADD COLUMN usage_types TEXT");
   // Klíč připravit hned při startu, aby byl veřejný klíč stabilní
   // a případná chyba konfigurace vidět v logu. Chyba klíče nesmí
   // shodit celý backend (účty, synchronizace): licenční endpointy
@@ -157,6 +161,7 @@ function rowToLicense(row) {
     kind: row.kind,
     holderName: row.holder_name,
     holderEmail: row.holder_email,
+    usageTypes: parseUsageTypes(row.usage_types),
     entitlements,
     issuedAt: row.issued_at,
     expiresAt: row.expires_at,
@@ -227,7 +232,12 @@ export function validateLicenseInput(body, now = new Date()) {
     plusYear.setUTCFullYear(plusYear.getUTCFullYear() + 1);
     expiresAt = plusYear.toISOString();
   }
-  return { edition, kind, holderName, holderEmail, expiresAt };
+  let usageTypes = null;
+  if (body.usageTypes !== undefined && body.usageTypes !== null) {
+    usageTypes = normalizeUsageTypes(body.usageTypes);
+    if (!usageTypes) return { error: "usageTypes musí být pole známých způsobů užívání." };
+  }
+  return { edition, kind, holderName, holderEmail, expiresAt, usageTypes };
 }
 
 /**
@@ -245,8 +255,8 @@ export function issueLicense(db, input, createdBy, now = new Date()) {
   db.prepare(
     `INSERT INTO licenses
        (license_id, product_id, edition, kind, holder_name, holder_email,
-        entitlements, issued_at, expires_at, revoked_at, created_by)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)`,
+        entitlements, issued_at, expires_at, revoked_at, created_by, usage_types)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?)`,
   ).run(
     licenseId,
     LICENSE_PRODUCT_ID,
@@ -256,8 +266,13 @@ export function issueLicense(db, input, createdBy, now = new Date()) {
     input.holderEmail,
     JSON.stringify(entitlements),
     issuedAt,
-    input.expiresAt,
+    input.expiresAt ?? null,
     createdBy ?? null,
+    // Evidence způsobu užívání: výslovná, nebo z účtu držitele.
+    input.usageTypes ? JSON.stringify(input.usageTypes)
+      : input.holderEmail
+        ? (db.prepare("SELECT usage_types AS u FROM users WHERE email = ?").get(String(input.holderEmail).toLowerCase())?.u ?? null)
+        : null,
   );
   const payload = {
     license_id: licenseId,
@@ -266,9 +281,10 @@ export function issueLicense(db, input, createdBy, now = new Date()) {
     edition: input.edition,
     kind: input.kind,
     holder: input.holderName,
+    usage_types: input.usageTypes ?? null,
     entitlements,
     issued_at: issuedAt,
-    expires_at: input.expiresAt,
+    expires_at: input.expiresAt ?? null,
   };
   const payloadSegment = Buffer.from(JSON.stringify(payload), "utf8").toString("base64url");
   const signature = sign(null, Buffer.from(payloadSegment, "utf8"), privateKey);

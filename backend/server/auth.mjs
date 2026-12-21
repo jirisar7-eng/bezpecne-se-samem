@@ -26,7 +26,7 @@ import { randomBytes, scryptSync, timingSafeEqual, createHash } from "node:crypt
  * v serverAi.ts) a s textem podmínek; při změně podmínek se
  * zvedne na obou stranách současně.
  */
-export const TERMS_VERSION = "podminky-2026-12-14";
+export const TERMS_VERSION = "podminky-2026-12-15";
 
 export function createAuthTables(db) {
   db.exec(`
@@ -219,61 +219,553 @@ export function deleteSession(db, token) {
   db.prepare("DELETE FROM sessions WHERE token_hash = ?").run(hashToken(token));
 }
 
+function hasTable(db, table) {
+  return !!db
+    .prepare("SELECT 1 AS x FROM sqlite_master WHERE type = 'table' AND name = ?")
+    .get(table);
+}
+function hasColumn(db, table, column) {
+  if (!hasTable(db, table)) return false;
+  return db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === column);
+}
+function deleteWhereUser(db, table, userId, column = "user_id") {
+  if (!hasTable(db, table) || !hasColumn(db, table, column)) return 0;
+  return Number(db.prepare(`DELETE FROM ${table} WHERE ${column} = ?`).run(userId).changes);
+}
+
 /**
- * Smaže účet i všechna jeho serverová data (sessiony, souhlasy
- * vč. consent_records, sync dokumenty, reset tokeny, ChatGPT
- * tokeny). FK kaskáda se nespoléhá na PRAGMA foreign_keys —
- * maže se explicitně.
+ * Organizace, které by po výmazu účtu zůstaly bez správce,
+ * ačkoli v nich zůstávají další členové (P1-4). Endpoint výmazu
+ * na to uživatele předem upozorní (409) a pokračuje jen po
+ * výslovném potvrzení; organizace bez dalších členů se maže
+ * celá a varování nepotřebuje.
  */
-export function deleteUserData(db, userId) {
-  // E-mail potřebujeme před výmazem kvůli anonymizaci licencí
-  // vydaných na adresu účtu (1.20.0).
+export function organizationsLeftWithoutAdmin(db, userId, email) {
+  if (!hasTable(db, "organization_members") || !hasTable(db, "organizations")) return [];
+  const own = db.prepare(
+    `SELECT DISTINCT organization_id AS organizationId FROM organization_members
+      WHERE user_id = ? OR lower(email) = lower(?)`,
+  ).all(userId, email ?? "");
+  const result = [];
+  for (const { organizationId } of own) {
+    const members = db.prepare(
+      `SELECT user_id AS userId, email, role, status FROM organization_members
+        WHERE organization_id = ? AND status IN ('active', 'invited')`,
+    ).all(organizationId);
+    const isOwn = (m) => m.userId === userId || String(m.email).toLowerCase() === String(email ?? "").toLowerCase();
+    const ownAdmin = members.some((m) => isOwn(m) && m.role === "admin");
+    const otherAdmin = members.some((m) => !isOwn(m) && m.role === "admin");
+    const others = members.some((m) => !isOwn(m));
+    if (ownAdmin && !otherAdmin && others) {
+      const org = db.prepare("SELECT id, name FROM organizations WHERE id = ?").get(organizationId);
+      if (org) result.push(org);
+    }
+  }
+  return result;
+}
+
+/**
+ * Úplný výmaz účtu a jeho serverových dat (P1-4, audit
+ * C-20261214-05). Inventura všech tabulek a pravidel je
+ * v audit-c20261214-05/INVENTURA-VYMAZ-EXPORT-P1-4.md.
+ * Explicitní mazání je druhá vrstva vedle FK kaskád
+ * (PRAGMA foreign_keys = ON po úklidu osiřelých řádků);
+ * nespoléhá se na to, že kaskády běží.
+ *
+ * Pravidla podle inventury:
+ * - řádky vázané user_id (sessiony, souhlasy, sync, trezor,
+ *   passkey/Google/ChatGPT, dobrovolník, žádosti o limit)
+ *   se mažou;
+ * - žádosti o licenci a členství v organizaci vázané
+ *   user_id NEBO e-mailem se mažou; organizace bez dalších
+ *   členů se maže celá, organizace s dalšími členy zůstává
+ *   (endpoint předem varuje, když by zůstala bez správce);
+ * - tickety a podněty (feedback) vázané e-mailem/kontaktem
+ *   se anonymizují (jméno, kontakt i text pryč) a zůstane
+ *   jen anonymizovaná evidence podle stávající retence
+ *   (ticket 12 měsíců po vyřízení, podnět podle retence
+ *   zamítnutých) — rozhodnutí k potvrzení Jiřím a právní
+ *   revizi, viz inventura;
+ * - licence na e-mail účtu se anonymizují (držitel pryč),
+ *   evidence vydaných licencí zůstává bez vazby na osobu;
+ * - odkazy na účet v actor polích (session:user:<id>,
+ *   user:<id>, control:<email>) v záznamech jiných lidí
+ *   a v admin auditu se anonymizují na 'deleted-user';
+ * - e-mail účtu se odstraní i jako podřetězec z volného
+ *   textu cizích ticketů/podnětů/zpráv dobrovolníků;
+ * - souhlasy s převodem profilů (P1-3), kde byl účet
+ *   učitelem, se anonymizují (bez e-mailu a id profilů),
+ *   evidence převodu bez osoby zůstává;
+ * - anonymní statistiky, GDPR audit s pseudonymním
+ *   otiskem a anonymizovaná evidence výše zůstávají
+ *   podle svých retencí;
+ * - bezpečnostní stav zámku Safety Core (P1-2:
+ *   ai_safety_conversations + ai_safety_cooldowns) se
+ *   maže celý, bez anonymizované evidence.
+ * Vrací souhrn počtů a organizace bez správce (bez obsahu).
+ */
+/**
+ * Normalizace identifikátoru kontaktu podnětu (P2-07):
+ * e-mail malými písmeny; telefon jen číslice, bez mezinárodní
+ * předvolby 00420/00421/+420/+421 (národní 9místný tvar),
+ * aby „+420 777 123 456" a „777123456" byly tentýž
+ * identifikátor. Jiný text se porovnává ořezaný malými
+ * písmeny. Prázdný/neplatný identifikátor vrací null.
+ */
+export function normalizeFeedbackIdentifier(contact) {
+  if (typeof contact !== "string") return null;
+  const trimmed = contact.trim().toLowerCase();
+  if (!trimmed) return null;
+  if (trimmed.includes("@")) return trimmed;
+  const digits = trimmed.replace(/\D/g, "");
+  if (digits.length >= 9 && /^[+0-9][0-9\s()/-]*$/.test(trimmed)) {
+    let national = digits;
+    if (national.startsWith("00")) national = national.slice(2);
+    if ((national.startsWith("420") || national.startsWith("421")) &&
+        national.length === 12) {
+      national = national.slice(3);
+    }
+    return national.length >= 9 ? `tel:${national}` : null;
+  }
+  return trimmed;
+}
+
+/**
+ * Identifikátory anonymních podnětů pro GDPR export/výmaz
+ * (P2-07): dvojice {id, contact} — samotný telefon ani
+ * samotné id nestačí, musí sedět obojí na tentýž řádek.
+ * Nejvýš 20 položek; neplatné se tiše zahazují (export ani
+ * výmaz nesmí spadnout na cizím tvaru vstupu).
+ */
+export function parseFeedbackIdentifiers(value) {
+  if (!Array.isArray(value)) return [];
+  const out = [];
+  for (const item of value.slice(0, 20)) {
+    const id = Number(item?.id);
+    const contact = typeof item?.contact === "string" ? item.contact.trim() : "";
+    if (Number.isInteger(id) && id > 0 && contact.length >= 3 && contact.length <= 120 &&
+        normalizeFeedbackIdentifier(contact)) {
+      out.push({ id, contact });
+    }
+  }
+  return out;
+}
+
+/** Sedí identifikátor {id, contact} na řádek podnětu? */
+export function feedbackIdentifierMatches(row, identifier) {
+  return !!row && Number(row.id) === identifier.id &&
+    normalizeFeedbackIdentifier(row.contact) !== null &&
+    normalizeFeedbackIdentifier(row.contact) ===
+      normalizeFeedbackIdentifier(identifier.contact);
+}
+
+export function deleteUserData(db, userId, feedbackIdentifiers = []) {
   const userRow = db.prepare("SELECT email FROM users WHERE id = ?").get(userId);
-  db.prepare("DELETE FROM sessions WHERE user_id = ?").run(userId);
-  db.prepare("DELETE FROM consents WHERE user_id = ?").run(userId);
-  db.prepare("DELETE FROM reset_tokens WHERE user_id = ?").run(userId);
-  db.prepare("DELETE FROM email_verification_tokens WHERE user_id = ?").run(userId);
-  db.prepare("DELETE FROM chatgpt_tokens WHERE user_id = ?").run(userId);
-  db.prepare("DELETE FROM oauth_states WHERE user_id = ?").run(userId);
-  // Synchronizace a záznamy souhlasů (1.18.22); tabulky můžou
-  // v testech chybět — proto try.
-  for (const table of ["sync_documents", "consent_records", "volunteer_agreements", "volunteer_roles", "volunteer_training_records", "volunteer_identity_verifications"]) {
-    try {
-      db.prepare(`DELETE FROM ${table} WHERE user_id = ?`).run(userId);
-    } catch {
-      // Tabulka neexistuje — nic k mazání.
+  const email = userRow?.email ?? null;
+  const summary = {
+    ticketsAnonymized: 0,
+    feedbackAnonymized: 0,
+    licenseRequestsDeleted: 0,
+    profileLimitRequestsDeleted: 0,
+    organizationMembershipsDeleted: 0,
+    organizationsDeleted: 0,
+    organizationsWithoutAdmin: [],
+  };
+  if (!userRow) return summary;
+
+  // Tickety navázané přes žádosti účtu (i kdyby e-mail ticketu
+  // byl jiný než e-mail účtu) se anonymizují spolu s ostatními.
+  const linkedTicketIds = new Set();
+  for (const table of ["profile_limit_requests", "license_requests"]) {
+    if (hasTable(db, table) && hasColumn(db, table, "ticket_id")) {
+      const rows = table === "license_requests"
+        ? db.prepare(
+            `SELECT ticket_id AS ticketId FROM license_requests
+              WHERE (user_id = ? OR lower(contact_email) = lower(?)) AND ticket_id IS NOT NULL`,
+          ).all(userId, email)
+        : db.prepare(
+            `SELECT ticket_id AS ticketId FROM profile_limit_requests
+              WHERE user_id = ? AND ticket_id IS NOT NULL`,
+          ).all(userId);
+      for (const row of rows) linkedTicketIds.add(row.ticketId);
     }
   }
-  // Passkey a Google (tabulky můžou v testech chybět — proto try).
-  for (const table of ["passkey_credentials", "passkey_challenges", "google_accounts", "google_login_codes"]) {
-    try {
-      db.prepare(`DELETE FROM ${table} WHERE user_id = ?`).run(userId);
-    } catch {
-      // Tabulka neexistuje — nic k mazání.
+
+  // Tickety podle e-mailu: anonymizovat kontakt i text,
+  // evidenci (kategorie, časy) ponechat do retence
+  // 12 měsíců po vyřízení; nevyřízený se vyřízením
+  // anonymizace uzavře, ať retence vůbec běží.
+  if (hasTable(db, "tickets")) {
+    const resolvedCol = hasColumn(db, "tickets", "resolved_at")
+      ? ", resolved_at = COALESCE(resolved_at, datetime('now'))"
+      : "";
+    summary.ticketsAnonymized += Number(db.prepare(
+      `UPDATE tickets
+          SET name = NULL, email = NULL,
+              message = '[smazáno při výmazu účtu]', status = 'resolved'${resolvedCol}
+        WHERE lower(email) = lower(?)`,
+    ).run(email).changes);
+    for (const ticketId of linkedTicketIds) {
+      summary.ticketsAnonymized += Number(db.prepare(
+        `UPDATE tickets
+            SET name = NULL, email = NULL,
+                message = '[smazáno při výmazu účtu]', status = 'resolved'${resolvedCol}
+          WHERE id = ? AND email IS NOT NULL`,
+      ).run(ticketId).changes);
     }
   }
-  // E2E trezor (1.20.0): meta, záznamy vč. tombstonů, párování.
-  for (const table of ["vault_records", "vault_pairing", "vault_meta"]) {
-    try {
-      db.prepare(`DELETE FROM ${table} WHERE user_id = ?`).run(userId);
-    } catch {
-      // Tabulka neexistuje — nic k mazání.
+  // Podněty podle kontaktu obsahujícího e-mail účtu:
+  // anonymizovat kontakt i text, zrušit souhlas se
+  // zveřejněním a uzavřít jako zamítnuté, ať běží retence
+  // (čekající podnět by se jinak nikdy nesmazal).
+  if (hasTable(db, "feedback")) {
+    summary.feedbackAnonymized = Number(db.prepare(
+      `UPDATE feedback
+          SET contact = NULL, text = '[smazáno při výmazu účtu]',
+              publish_consent = 0, status = 'rejected',
+              decided_at = COALESCE(decided_at, datetime('now'))
+        WHERE contact IS NOT NULL AND instr(lower(contact), lower(?)) > 0`,
+    ).run(email).changes);
+    // P2-07: telefonní podnět bez e-mailu se k účtu přiřadí
+    // jen přes výslovný identifikátor {id, contact} dodaný
+    // u výmazu (obojí musí sedět); bez něj zůstává anonymní
+    // a maže ho retence pending (viz RETENTION_DAYS).
+    for (const identifier of parseFeedbackIdentifiers(feedbackIdentifiers)) {
+      const row = db.prepare(
+        "SELECT id, contact FROM feedback WHERE id = ?",
+      ).get(identifier.id);
+      if (!feedbackIdentifierMatches(row, identifier)) continue;
+      summary.feedbackAnonymized += Number(db.prepare(
+        `UPDATE feedback
+            SET contact = NULL, text = '[smazáno při výmazu účtu]',
+                publish_consent = 0, status = 'rejected',
+                decided_at = COALESCE(decided_at, datetime('now'))
+          WHERE id = ? AND contact IS NOT NULL`,
+      ).run(identifier.id).changes);
     }
   }
+  // E-mail jako podřetězec volného textu cizích záznamů.
+  for (const [table, columns] of [
+    ["tickets", ["name", "message"]],
+    ["feedback", ["text"]],
+    ["volunteer_comms_messages", ["body"]],
+    ["volunteer_comms_threads", ["title"]],
+    ["admin_audit_log", ["detail"]],
+    ["license_requests", ["note"]],
+    ["profile_limit_requests", ["reason"]],
+  ]) {
+    if (!hasTable(db, table)) continue;
+    for (const column of columns) {
+      if (!hasColumn(db, table, column)) continue;
+      // P2-06: SQLite replace() je case-sensitive, takže
+      // smíšená velikost („JaN@Example.CZ") by přežila.
+      // Řádky najde lower() a náhradu dělá JS regex s /gi.
+      const rows = db.prepare(
+        `SELECT rowid AS _rowid, ${column} AS _value FROM ${table}
+          WHERE ${column} IS NOT NULL AND instr(lower(${column}), lower(?)) > 0`,
+      ).all(email);
+      const pattern = new RegExp(
+        email.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi");
+      const update = db.prepare(
+        `UPDATE ${table} SET ${column} = ? WHERE rowid = ?`);
+      for (const row of rows) {
+        update.run(String(row._value).replace(pattern, "[smazáno]"), row._rowid);
+      }
+    }
+  }
+
+  summary.profileLimitRequestsDeleted = deleteWhereUser(db, "profile_limit_requests", userId);
+  if (hasTable(db, "license_requests")) {
+    summary.licenseRequestsDeleted = Number(db.prepare(
+      "DELETE FROM license_requests WHERE user_id = ? OR lower(contact_email) = lower(?)",
+    ).run(userId, email).changes);
+  }
+
+  // Členství v organizacích (user_id nebo e-mail) a osud
+  // organizací, kde byl účet členem.
+  if (hasTable(db, "organization_members")) {
+    summary.organizationsWithoutAdmin = organizationsLeftWithoutAdmin(db, userId, email)
+      .map((org) => org.id);
+    const orgIds = db.prepare(
+      `SELECT DISTINCT organization_id AS organizationId FROM organization_members
+        WHERE user_id = ? OR lower(email) = lower(?)`,
+    ).all(userId, email).map((row) => row.organizationId);
+    summary.organizationMembershipsDeleted = Number(db.prepare(
+      "DELETE FROM organization_members WHERE user_id = ? OR lower(email) = lower(?)",
+    ).run(userId, email).changes);
+    if (hasColumn(db, "organization_members", "invited_by")) {
+      db.prepare("UPDATE organization_members SET invited_by = NULL WHERE invited_by = ?")
+        .run(userId);
+    }
+    for (const organizationId of orgIds) {
+      const remaining = db.prepare(
+        `SELECT COUNT(*) AS n FROM organization_members
+          WHERE organization_id = ? AND status IN ('active', 'invited')`,
+      ).get(organizationId).n;
+      if (Number(remaining) === 0 && hasTable(db, "organizations")) {
+        // Organizace bez dalších členů: smazat celou vč.
+        // historických členství; evidence převodů profilů
+        // zůstává anonymizovaná bez vazby na organizaci.
+        db.prepare("DELETE FROM organization_members WHERE organization_id = ?")
+          .run(organizationId);
+        if (hasTable(db, "license_requests") && hasColumn(db, "license_requests", "organization_id")) {
+          db.prepare("UPDATE license_requests SET organization_id = NULL WHERE organization_id = ?")
+            .run(organizationId);
+        }
+        if (hasTable(db, "org_profile_transfer_consents")) {
+          db.prepare(
+            "UPDATE org_profile_transfer_consents SET organization_id = NULL WHERE organization_id = ?",
+          ).run(organizationId);
+        }
+        summary.organizationsDeleted += Number(
+          db.prepare("DELETE FROM organizations WHERE id = ?").run(organizationId).changes,
+        );
+      }
+    }
+  }
+
+  // Souhlasy s převodem profilů (P1-3): evidenci převodu
+  // ponechat bez osoby učitele a bez id profilů dětí.
+  if (hasTable(db, "org_profile_transfer_consents")) {
+    db.prepare(
+      `UPDATE org_profile_transfer_consents
+          SET teacher_user_id = NULL, teacher_email = NULL, profile_ids_json = NULL
+        WHERE teacher_user_id = ? OR lower(teacher_email) = lower(?)`,
+    ).run(userId, email);
+  }
+
+  // Odkazy na účet v actor polích záznamů jiných lidí.
+  const actorValues = [`session:user:${userId}`, `user:${userId}`, `control:${email}`, email];
+  for (const [table, column] of [
+    ["admin_audit_log", "actor"],
+    ["admin_audit_log", "target"],
+    ["license_requests", "decided_by"],
+    ["profile_limit_requests", "decided_by"],
+    ["volunteer_agreements", "decided_by"],
+    ["volunteer_roles", "granted_by"],
+    ["volunteer_roles", "revoked_by"],
+    ["volunteer_permission_overrides", "set_by"],
+    ["volunteer_permission_overrides", "cleared_by"],
+    ["volunteer_training_records", "recorded_by"],
+    ["volunteer_identity_verifications", "verified_by"],
+    ["volunteer_comms_messages", "hidden_by"],
+    ["volunteer_comms_reports", "resolved_by"],
+    ["licenses", "created_by"],
+    ["feature_flags", "updated_by"],
+    ["feature_flag_overrides", "updated_by"],
+    ["org_profile_transfer_consents", "executed_by"],
+  ]) {
+    if (!hasTable(db, table) || !hasColumn(db, table, column)) continue;
+    // P2-06: actor varianty s e-mailem („control:Jan@…",
+    // holý e-mail) se porovnávají case-insensitive.
+    db.prepare(
+      `UPDATE ${table} SET ${column} = 'deleted-user'
+        WHERE lower(${column}) IN (lower(?), lower(?), lower(?), lower(?))`,
+    ).run(...actorValues);
+  }
+
+  // Interní komunikace dobrovolníků: vlastní zprávy, vlákna
+  // a hlášení se mažou s účtem (ne jen anonymizace autora).
+  // Explicitně i kaskáda: hlášení na vlastní zprávy a zprávy
+  // ve vlastních vláknech, ať nezůstanou osiřelé bez FK.
+  if (hasTable(db, "volunteer_comms_reports") && hasTable(db, "volunteer_comms_messages")) {
+    db.prepare(
+      `DELETE FROM volunteer_comms_reports
+        WHERE message_id IN (SELECT id FROM volunteer_comms_messages WHERE author_id = ?)`,
+    ).run(userId);
+  }
+  if (hasTable(db, "volunteer_comms_messages") && hasTable(db, "volunteer_comms_threads")) {
+    db.prepare(
+      `DELETE FROM volunteer_comms_messages
+        WHERE thread_id IN (SELECT id FROM volunteer_comms_threads WHERE author_id = ?)`,
+    ).run(userId);
+  }
+  deleteWhereUser(db, "volunteer_comms_reports", userId, "reporter_id");
+  deleteWhereUser(db, "volunteer_comms_messages", userId, "author_id");
+  deleteWhereUser(db, "volunteer_comms_threads", userId, "author_id");
+
+  // Vše vázané user_id: sessiony, souhlasy vč. historie,
+  // sync, trezor, passkey/Google/ChatGPT, dobrovolník.
+  for (const table of [
+    "sessions", "consents", "consent_records", "reset_tokens",
+    "email_verification_tokens", "chatgpt_tokens", "oauth_states",
+    "sync_documents", "vault_records", "vault_pairing", "vault_meta",
+    "passkey_credentials", "passkey_challenges", "google_accounts",
+    "google_login_codes", "volunteer_agreements", "volunteer_roles",
+    "volunteer_training_records", "volunteer_identity_verifications",
+    "volunteer_permission_overrides",
+    // P1-2: bezpečnostní stav zámku Safety Core (konverzace
+    // i účetní cooldown) se maže s účtem celý.
+    "ai_safety_conversations", "ai_safety_cooldowns",
+    // Admin override přepínačů účtu (schéma 16) — explicitní
+    // DELETE, tabulka nemá FK kaskádu.
+    "feature_flag_overrides",
+  ]) {
+    deleteWhereUser(db, table, userId);
+  }
+
   // Licence vydané na e-mail účtu: držitel se anonymizuje
-  // (jméno i e-mail pryč), samotná licence zůstává pro evidenci
-  // vydaných licencí bez vazby na osobu (1.20.0).
-  if (userRow?.email) {
-    try {
-      db.prepare(
-        `UPDATE licenses SET holder_name = '[smazáno]', holder_email = NULL
-          WHERE lower(holder_email) = lower(?)`,
-      ).run(userRow.email);
-    } catch {
-      // Tabulka licencí v izolovaném testu chybí.
-    }
+  // (jméno i e-mail pryč), samotná licence zůstává pro
+  // evidenci vydaných licencí bez vazby na osobu.
+  if (hasTable(db, "licenses")) {
+    db.prepare(
+      `UPDATE licenses SET holder_name = '[smazáno]', holder_email = NULL
+        WHERE lower(holder_email) = lower(?)`,
+    ).run(email);
   }
   db.prepare("DELETE FROM users WHERE id = ?").run(userId);
+  return summary;
+}
+
+/**
+ * Úklid osiřelých řádků před zapnutím FK (P1-4): řádky,
+ * jejichž rodičovský účet/organizace/vlákno už neexistuje
+ * (např. po starém neúplném výmazu), se smažou nebo
+ * anonymizují stejnými pravidly jako při výmazu účtu.
+ * Žádosti z webu bez účtu (license_requests.user_id NULL)
+ * ani pozvaní učitelé bez účtu (organization_members
+ * .user_id NULL) nejsou osiřelí a zůstávají. Idempotentní:
+ * druhý běh nic nemaže. Vrací počty podle tabulek.
+ */
+export function cleanupOrphanedRows(db) {
+  const counts = {};
+  const run = (key, sql) => {
+    counts[key] = Number(db.prepare(sql).run().changes);
+  };
+  db.exec("BEGIN");
+  try {
+    // Komunikace dobrovolníků bez autora/vlákna/zprávy.
+    // Pořadí vlákna -> zprávy -> hlášení s explicitní
+    // kaskádou, ať po jednom běhu nic osiřelého nezůstane.
+    if (hasTable(db, "volunteer_comms_messages") && hasTable(db, "volunteer_comms_threads")) {
+      run("volunteer_comms_messages_in_orphan_threads",
+        `DELETE FROM volunteer_comms_messages
+          WHERE thread_id IN (SELECT id FROM volunteer_comms_threads
+                               WHERE author_id IS NOT NULL
+                                 AND author_id NOT IN (SELECT id FROM users))`);
+    }
+    if (hasTable(db, "volunteer_comms_threads")) {
+      run("volunteer_comms_threads",
+        `DELETE FROM volunteer_comms_threads
+          WHERE author_id IS NOT NULL AND author_id NOT IN (SELECT id FROM users)`);
+    }
+    if (hasTable(db, "volunteer_comms_messages")) {
+      run("volunteer_comms_messages",
+        `DELETE FROM volunteer_comms_messages
+          WHERE (author_id IS NOT NULL AND author_id NOT IN (SELECT id FROM users))
+             OR (thread_id IS NOT NULL AND thread_id NOT IN (SELECT id FROM volunteer_comms_threads))`);
+    }
+    if (hasTable(db, "volunteer_comms_reports")) {
+      run("volunteer_comms_reports",
+        `DELETE FROM volunteer_comms_reports
+          WHERE (reporter_id IS NOT NULL AND reporter_id NOT IN (SELECT id FROM users))
+             OR message_id NOT IN (SELECT id FROM volunteer_comms_messages)`);
+    }
+    // Řádky vázané na neexistující účet.
+    for (const table of [
+      "sessions", "consents", "consent_records", "reset_tokens",
+      "email_verification_tokens", "chatgpt_tokens", "oauth_states",
+      "sync_documents", "vault_records", "vault_pairing", "vault_meta",
+      "passkey_credentials", "google_accounts", "google_login_codes",
+      "volunteer_agreements", "volunteer_roles",
+      "volunteer_training_records", "volunteer_identity_verifications",
+      "volunteer_permission_overrides", "profile_limit_requests",
+      "ai_safety_conversations", "ai_safety_cooldowns",
+      "feature_flag_overrides",
+    ]) {
+      if (hasTable(db, table)) {
+        run(table, `DELETE FROM ${table} WHERE user_id NOT IN (SELECT id FROM users)`);
+      }
+    }
+    if (hasTable(db, "passkey_challenges")) {
+      run("passkey_challenges",
+        `DELETE FROM passkey_challenges
+          WHERE user_id IS NOT NULL AND user_id NOT IN (SELECT id FROM users)`);
+    }
+    // Žádosti o licenci po smazaném účtu: kontakt i poznámka
+    // jsou osobní údaje bez účtu — smazat jako při výmazu.
+    if (hasTable(db, "license_requests")) {
+      run("license_requests",
+        `DELETE FROM license_requests
+          WHERE user_id IS NOT NULL AND user_id NOT IN (SELECT id FROM users)`);
+      if (hasColumn(db, "license_requests", "organization_id") && hasTable(db, "organizations")) {
+        run("license_requests_organization_null",
+          `UPDATE license_requests SET organization_id = NULL
+            WHERE organization_id IS NOT NULL
+              AND organization_id NOT IN (SELECT id FROM organizations)`);
+      }
+      if (hasColumn(db, "license_requests", "ticket_id") && hasTable(db, "tickets")) {
+        run("license_requests_ticket_null",
+          `UPDATE license_requests SET ticket_id = NULL
+            WHERE ticket_id IS NOT NULL AND ticket_id NOT IN (SELECT id FROM tickets)`);
+      }
+    }
+    if (hasTable(db, "profile_limit_requests") && hasTable(db, "tickets")) {
+      run("profile_limit_requests_ticket_null",
+        `UPDATE profile_limit_requests SET ticket_id = NULL
+          WHERE ticket_id IS NOT NULL AND ticket_id NOT IN (SELECT id FROM tickets)`);
+    }
+    // Členství bez organizace nebo po smazaném účtu.
+    if (hasTable(db, "organization_members")) {
+      run("organization_members",
+        `DELETE FROM organization_members
+          WHERE organization_id NOT IN (SELECT id FROM organizations)
+             OR (user_id IS NOT NULL AND user_id NOT IN (SELECT id FROM users))`);
+      if (hasColumn(db, "organization_members", "invited_by")) {
+        run("organization_members_invited_by_null",
+          `UPDATE organization_members SET invited_by = NULL
+            WHERE invited_by IS NOT NULL AND invited_by NOT IN (SELECT id FROM users)`);
+      }
+      // Organizace, které po úklidu nemají žádné členství.
+      if (hasTable(db, "organizations")) {
+        const emptyOrgs = db.prepare(
+          `SELECT id FROM organizations
+            WHERE id NOT IN (SELECT organization_id FROM organization_members)`,
+        ).all().map((row) => row.id);
+        for (const organizationId of emptyOrgs) {
+          if (hasTable(db, "license_requests") && hasColumn(db, "license_requests", "organization_id")) {
+            db.prepare("UPDATE license_requests SET organization_id = NULL WHERE organization_id = ?")
+              .run(organizationId);
+          }
+          if (hasTable(db, "org_profile_transfer_consents")) {
+            db.prepare(
+              "UPDATE org_profile_transfer_consents SET organization_id = NULL WHERE organization_id = ?",
+            ).run(organizationId);
+          }
+        }
+        counts.organizations = 0;
+        for (const organizationId of emptyOrgs) {
+          counts.organizations += Number(
+            db.prepare("DELETE FROM organizations WHERE id = ?").run(organizationId).changes,
+          );
+        }
+      }
+    }
+    // Evidence převodů profilů po smazaném učiteli/organizaci:
+    // anonymizovat, evidenci bez osoby ponechat.
+    if (hasTable(db, "org_profile_transfer_consents")) {
+      run("org_profile_transfer_consents_anonymized",
+        `UPDATE org_profile_transfer_consents
+            SET teacher_user_id = NULL, teacher_email = NULL, profile_ids_json = NULL
+          WHERE teacher_user_id IS NOT NULL
+            AND teacher_user_id NOT IN (SELECT id FROM users)`);
+      run("org_profile_transfer_consents_organization_null",
+        `UPDATE org_profile_transfer_consents SET organization_id = NULL
+          WHERE organization_id IS NOT NULL
+            AND organization_id NOT IN (SELECT id FROM organizations)`);
+      if (hasColumn(db, "org_profile_transfer_consents", "member_id")) {
+        run("org_profile_transfer_consents_member_null",
+          `UPDATE org_profile_transfer_consents SET member_id = NULL
+            WHERE member_id IS NOT NULL
+              AND member_id NOT IN (SELECT id FROM organization_members)`);
+      }
+    }
+    db.exec("COMMIT");
+  } catch (err) {
+    try { db.exec("ROLLBACK"); } catch { /* transakce už skončila */ }
+    throw err;
+  }
+  return counts;
 }
 
 /** E-mail jen v základním tvaru (ne plná validace RFC — stačí na účet rodiče). */

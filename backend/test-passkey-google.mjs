@@ -171,7 +171,7 @@ function assertion(challenge, signCount) {
 let sessionToken;
 
 test("passkey: registrace k účtu, přihlášení, replay a sign count", async () => {
-  const reg = await post("/api/auth/register", { email: "rodic@example.cz", password: "heslo12345", termsAccepted: true, termsVersion: "podminky-2026-12-14" });
+  const reg = await post("/api/auth/register", { email: "rodic@example.cz", password: "heslo12345", termsAccepted: true, termsVersion: "podminky-2026-12-15" });
   assert.equal(reg.status, 201, JSON.stringify(reg.body));
   assert.equal(reg.body.emailVerified, false);
   sessionToken = reg.body.token;
@@ -253,7 +253,7 @@ test("google: status, start, callback, výměna kódu, replay", async () => {
   const preReg = await post("/api/auth/register", {
     email: "rodic-google@example.cz",
     password: "utocnikovo-heslo-1",
-    termsAccepted: true, termsVersion: "podminky-2026-12-14",
+    termsAccepted: true, termsVersion: "podminky-2026-12-15",
   });
   assert.equal(preReg.status, 201);
   assert.equal(preReg.body.emailVerified, false);

@@ -12,13 +12,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { TERMS_VERSION, createSession, hashPassword } from "./server/auth.mjs";
-import { acceptVolunteerAgreement } from "./server/volunteer.mjs";
+import { acceptVolunteerAgreement, decideVolunteerAgreement } from "./server/volunteer.mjs";
 import { TRAINING_MODULES, recordIdentityVerification, recordVolunteerTraining } from "./server/safeguarding.mjs";
 
 const tmp = mkdtempSync(join(tmpdir(), "mz-backend-volunteer-admin-"));
 process.env.DATA_DIR = tmp;
 process.env.ADMIN_TOKEN = "test-admin-token-volunteer";
 process.env.VOLUNTEER_IP_SECRET = "test-volunteer-ip-secret";
+process.env.VOLUNTEER_SERVICE_TOKEN = "test-volunteer-service-token-0123456789";
 
 const { createApp } = await import("./server.mjs");
 const app = createApp();
@@ -74,7 +75,8 @@ async function register(email, { verified = true, agreement = true } = {}) {
     .run(email, hashPassword("heslo-dobrovolnik-123"), verified ? new Date().toISOString() : null, TERMS_VERSION);
   const userId = Number(info.lastInsertRowid);
   if (agreement && verified) {
-    acceptVolunteerAgreement(db, userId, { language: "cs" });
+    { const a = acceptVolunteerAgreement(db, userId, { language: "cs" });
+      decideVolunteerAgreement(db, a.agreement.id, "approved", "test-setup"); }
     // Safeguarding brána: školení podle role + ověření totožnosti
     // (moderator/admin). Samotná brána se testuje v test-safeguarding.mjs.
     for (const module of TRAINING_MODULES) recordVolunteerTraining(db, userId, module, "test");
@@ -122,6 +124,46 @@ test("role nejde udělit bez ověřeného e-mailu ani bez e-smlouvy", async () =
   assert.equal((await grant(ok.userId, "superadmin")).status, 400);
 });
 
+test("čekající e-smlouva: žádná role ani přístup, po schválení ano", async () => {
+  const pendingUser = await register("cekajici@example.cz", { agreement: false });
+  const db = new DatabaseSync(dbPath);
+  const a = acceptVolunteerAgreement(db, pendingUser.userId, { language: "cs" });
+  for (const module of TRAINING_MODULES) recordVolunteerTraining(db, pendingUser.userId, module, "test");
+  recordIdentityVerification(db, pendingUser.userId, "coordinator_video_call", "test");
+  db.close();
+  assert.equal(a.agreement.status, "pending");
+
+  const denied = await grant(pendingUser.userId, "volunteer");
+  assert.equal(denied.status, 409);
+  assert.equal(denied.body.code, "agreement_inactive");
+  const dash = await req("/api/volunteer-admin/dashboard", { headers: pendingUser.auth });
+  assert.equal(dash.status, 403);
+  assert.equal(dash.body.code, "agreement_inactive");
+
+  // Seznam čekajících a schválení jen admin; dobrovolník bez
+  // oprávnění agreements.decide se k němu nedostane.
+  const list = await req("/api/volunteer-admin/agreements/pending", { headers: adminToken });
+  assert.equal(list.status, 200);
+  assert.ok(list.body.pending.some((x) => x.id === a.agreement.id
+    && x.email === "cekajici@example.cz" && x.emailVerified === true));
+  const approve = await req(
+    `/api/volunteer-admin/agreements/${a.agreement.id}/approve`,
+    { method: "POST", headers: adminToken, body: "{}" });
+  assert.equal(approve.status, 200, JSON.stringify(approve.body));
+  assert.equal(approve.body.agreement.active, true);
+
+  assert.equal((await grant(pendingUser.userId, "volunteer")).status, 200);
+  const dashOk = await req("/api/volunteer-admin/dashboard", { headers: pendingUser.auth });
+  assert.equal(dashOk.status, 200);
+  // Nejmenší přístup (15. 12. 2026): volunteer nevidí počty
+  // oblastí, na které nemá oprávnění (e-smlouvy, podněty, tickety).
+  assert.ok(!("volunteerAgreementsPending" in dashOk.body.counts));
+  // Bez oprávnění agreements.decide seznam čekajících nevidí.
+  const listDenied = await req("/api/volunteer-admin/agreements/pending",
+    { headers: pendingUser.auth });
+  assert.equal(listDenied.status, 403);
+});
+
 test("matice oprávnění podle role a ochrana kontaktů", async () => {
   // Data: podnět s kontaktem a ticket s e-mailem.
   const fb = await req("/api/feedback", {
@@ -141,10 +183,13 @@ test("matice oprávnění podle role a ochrana kontaktů", async () => {
   assert.equal((await grant(volunteer.userId, "volunteer")).status, 200);
   const me = await req("/api/volunteer-admin/me", { headers: volunteer.auth });
   assert.equal(me.body.role, "volunteer");
-  assert.deepEqual(me.body.permissions, ["dashboard.read"]);
+  assert.deepEqual(me.body.permissions, ["dashboard.read", "comms.read", "comms.write", "tasks.read", "tasks.update", "profile.read"]);
   const dash = await req("/api/volunteer-admin/dashboard", { headers: volunteer.auth });
   assert.equal(dash.status, 200);
-  assert.ok(dash.body.counts.feedbackPending >= 1);
+  // Nejmenší přístup: volunteer bez feedback.read nevidí ani
+  // počet čekajících podnětů.
+  assert.ok(!("feedbackPending" in dash.body.counts));
+  assert.ok(!("ticketsNew" in dash.body.counts));
   // Volunteer nevidí podněty ani tickety.
   assert.equal((await req("/api/volunteer-admin/feedback", { headers: volunteer.auth })).status, 403);
   assert.equal((await req("/api/volunteer-admin/tickets", { headers: volunteer.auth })).status, 403);
@@ -280,4 +325,46 @@ test("systémový admin má přístup i bez e-smlouvy, /me ukazuje roli", async 
   await grant(vol.userId, "reviewer");
   const authMe = await req("/api/auth/me", { headers: vol.auth });
   assert.equal(authMe.body.volunteerRole, "reviewer");
+});
+
+test("servisní token Controlu: jen dobrovolníci, ne účty ani hovory", async () => {
+  const svc = {
+    "x-volunteer-service-token": "test-volunteer-service-token-0123456789",
+    "x-control-admin-email": "admin@control.example.cz",
+  };
+  const pending = await req("/api/volunteer-admin/agreements/pending", { headers: svc });
+  assert.equal(pending.status, 200, JSON.stringify(pending.body));
+  const roles = await req("/api/volunteer-admin/roles", { headers: svc });
+  assert.equal(roles.status, 200);
+  const dash = await req("/api/volunteer-admin/dashboard", { headers: svc });
+  assert.equal(dash.status, 200);
+  assert.ok("volunteerAgreementsPending" in dash.body.counts);
+
+  // Mimo administraci dobrovolníků token neplatí.
+  assert.equal((await req("/api/admin/users", { headers: svc })).status, 401);
+  assert.equal((await req("/api/admin/call-log-reports", { headers: svc })).status, 401);
+  assert.equal((await req("/api/admin/licenses", { headers: svc })).status, 401);
+  // Špatný token neprojde ani k dobrovolníkům.
+  const wrong = await req("/api/volunteer-admin/agreements/pending", {
+    headers: { "x-volunteer-service-token": "spatny-token-spatny-token-spatny-1234" },
+  });
+  assert.ok([401, 403].includes(wrong.status));
+
+  // Schválení přes Control se audituje s e-mailem admina Controlu.
+  const u = await register("pres-control@example.cz", { agreement: false });
+  const db = new DatabaseSync(dbPath);
+  const a = acceptVolunteerAgreement(db, u.userId, { language: "cs" });
+  db.close();
+  const approve = await req(
+    `/api/volunteer-admin/agreements/${a.agreement.id}/approve`,
+    { method: "POST", headers: svc, body: "{}" });
+  assert.equal(approve.status, 200, JSON.stringify(approve.body));
+  assert.equal(approve.body.agreement.active, true);
+  const db2 = new DatabaseSync(dbPath);
+  const auditRow = db2.prepare(
+    "SELECT actor, action, target FROM admin_audit_log WHERE action = 'volunteer.agreement.approve' ORDER BY id DESC LIMIT 1",
+  ).get();
+  db2.close();
+  assert.equal(auditRow.actor, "control:admin@control.example.cz");
+  assert.equal(auditRow.target, `agreement:${a.agreement.id}`);
 });

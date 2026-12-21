@@ -12,7 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { TERMS_VERSION, createSession, hashPassword } from "./server/auth.mjs";
-import { acceptVolunteerAgreement, volunteerDocuments } from "./server/volunteer.mjs";
+import { acceptVolunteerAgreement, decideVolunteerAgreement, volunteerDocuments } from "./server/volunteer.mjs";
 import {
   CHILD_CONSENT_AGE,
   ROLE_SAFEGUARDING_REQUIREMENTS,
@@ -60,7 +60,8 @@ function makeUser(email, { agreement = true } = {}) {
     )
     .run(email, hashPassword("heslo-safeguarding-123"), new Date().toISOString(), TERMS_VERSION);
   const userId = Number(info.lastInsertRowid);
-  if (agreement) acceptVolunteerAgreement(db, userId, { language: "cs" });
+  if (agreement) { const a = acceptVolunteerAgreement(db, userId, { language: "cs" });
+      decideVolunteerAgreement(db, a.agreement.id, "approved", "test-setup"); }
   const token = createSession(db, userId);
   db.close();
   return { userId, email, auth: { authorization: `Bearer ${token}` } };
