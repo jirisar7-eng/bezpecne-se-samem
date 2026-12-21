@@ -10,6 +10,7 @@ import {
 } from "../lib/callLog";
 import { callLogReportPreview, sendCallLogReport } from "../lib/callLogReport";
 import { saveBlobDownload } from "../lib/androidShell";
+import { useEscapeLayer } from "../lib/escapeMenu";
 
 /**
  * Záznamy hovorů pro rodiče (1.18.22): otázky dispečera a
@@ -46,6 +47,8 @@ export default function CallLogsScreen({ onBack }: Props) {
   const [logs, setLogs] = useState<CallLog[]>(() => loadCallLogs());
   const [openId, setOpenId] = useState<string | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
+  /* Escape menu (P3): Escape potvrzení smazání jen zruší. */
+  useEscapeLayer(confirmClear, () => setConfirmClear(false));
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [sendConsent, setSendConsent] = useState(false);
   const [sendState, setSendState] = useState<"idle" | "sending" | "sent" | "error">("idle");
