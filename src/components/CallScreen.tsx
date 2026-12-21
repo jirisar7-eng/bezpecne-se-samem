@@ -1,10 +1,12 @@
 import { assetUrl } from "../lib/assetUrl";
 import { useEffect, useRef, useState } from "react";
+import { useEscapeLayer } from "../lib/escapeMenu";
+import { currentScrollBehavior } from "../lib/motion";
 import { buildSystemPrompt, isAiReady, modelForProvider } from "../lib/ai";
 import { appendCallLog, finishCallLog, startCallLog } from "../lib/callLog";
 import type { ChatMessage } from "../lib/ai";
-import { askAiSmart, isServerAiReady } from "../lib/serverAi";
-import { validateAiReply } from "../lib/aiSafety";
+import { aiRephraseAvailable, askAiSmart, checkSafetyGate, isServerAiReady } from "../lib/serverAi";
+import { hasCriticalInstruction, validateAiReply } from "../lib/aiSafety";
 import { personaForNumber } from "../lib/personas";
 import { optionOrder } from "../lib/optionOrder";
 import { redactForAI } from "../lib/privacyGuard";
@@ -69,6 +71,8 @@ export default function CallScreen({ scenario, dialedNumber, settings, profile, 
   const [nodeId, setNodeId] = useState<string | null>(scenario.startNode ?? null);
   const [results, setResults] = useState<StepResult[]>([]);
   const [answering, setAnswering] = useState(false);
+  /** Zamčený hovor po S3/S4 (P1-GPT-03): deterministická odpověď se zobrazí, další odpovědi nejdou, jde jen ukončit trénink. */
+  const [safetyLocked, setSafetyLocked] = useState(false);
   const [done, setDone] = useState(false);
   /**
    * Poslední věta dispečera v bublině (1.18.2): uvítání, odpověď
@@ -87,6 +91,15 @@ export default function CallScreen({ scenario, dialedNumber, settings, profile, 
   const rescueUsedRef = useRef(false);
   /** Tahák otevřený v hovoru (hovor se nepřeruší, vrátí se na stejný krok). */
   const [showCard, setShowCard] = useState(false);
+  /* Escape menu (P3): v hovoru Escape zavře jen otevřený overlay
+     (tahák / záchrannou brzdu) a vrátí focus na jeho tlačítko;
+     hovor ani trénink nikdy neukončí. Bez overlaye nic nedělá. */
+  const rescueBtnRef = useRef<HTMLButtonElement>(null);
+  const fearBtnRef = useRef<HTMLButtonElement>(null);
+  const cardBtnRef = useRef<HTMLButtonElement>(null);
+  useEscapeLayer(showCard, () => setShowCard(false), () => cardBtnRef.current);
+  useEscapeLayer(showRescue, () => setShowRescue(false), () => rescueBtnRef.current);
+  useEscapeLayer(showFear, () => setShowFear(false), () => fearBtnRef.current);
   /** Hlasové odpovídání zaneprázdněné (poslech/potvrzení) — klikací odpovědi se skryjí. */
   const [voiceBusy, setVoiceBusy] = useState(false);
   /** Doba hovoru v sekundách (varianta B „Bublina", 1.18.24):
@@ -103,6 +116,9 @@ export default function CallScreen({ scenario, dialedNumber, settings, profile, 
       (rozhodnutí Jiřího 10. 12. 2026, 1.15.4) — pak se použije
       `aiPrivacy` s allowAddress. Zobrazení dál používá plný text. */
   const historyRef = useRef<ChatMessage[]>([]);
+  // P1-2: conversationId serverového zámku Safety Core,
+  // drží se po dobu hovoru (nový hovor = nová konverzace).
+  const conversationIdRef = useRef<string | undefined>(undefined);
   /** Redakce pro AI cestu: adresa smí k AI jen když je AI
       prokazatelně zapnuté (přímá cesta s klíčem, nebo serverová
       cesta s účtem a souhlasem); jinak se rediguje jako dřív. */
@@ -214,7 +230,7 @@ export default function CallScreen({ scenario, dialedNumber, settings, profile, 
        posunuly odpovědi do záběru a Ukončit trénink zmizí nahoru
        (retest 1.18.18 VIEW-036/108). */
     if (stepIndex === 0 && !answering && !done) return;
-    contentRef.current?.lastElementChild?.scrollIntoView({ behavior: settings.calmMode ? "auto" : "smooth", block: "nearest" });
+    contentRef.current?.lastElementChild?.scrollIntoView({ behavior: currentScrollBehavior(settings.calmMode), block: "nearest" });
   }, [lastDisp, currentQuestion, answering]);
 
   const postReplyAndAdvance = (
@@ -252,7 +268,7 @@ export default function CallScreen({ scenario, dialedNumber, settings, profile, 
   };
 
   const answer = (optionIndex: number) => {
-    if (!step || answering) return;
+    if (!step || answering || safetyLocked) return;
     const option = step.options[optionIndex];
     const optionText = fillAddress(option.text, settings);
     const seq = ++callSeqRef.current;
@@ -261,11 +277,63 @@ export default function CallScreen({ scenario, dialedNumber, settings, profile, 
     setShowFear(false);
     if (logIdRef.current) appendCallLog(logIdRef.current, "child", optionText);
     historyRef.current.push({ role: "user", text: redactForAI(optionText, aiPrivacy) });
-    const nextResults = [...results, { ok: option.ok, tip: option.tip, skill: step.skill }];
-    setResults(nextResults);
 
     const ai = settings.ai;
-    if (isAiReady(ai) || isServerAiReady(ai)) {
+    // P1-1: AI smí přeformulovat jen vestavěný český scénář se
+    // schválenou odpovědí. Slovenština a vlastní scénáře jedou
+    // deterministicky s připraveným textem (vysvětlení níže
+    // v hovoru i v nastavení AI), bez generativní odpovědi.
+    const aiContext = {
+      personaId: persona.id,
+      line: lineNumber,
+      language: settings.language,
+      ...(scenario.custom || !step.id
+        ? {}
+        : { scenarioId: scenario.id, stepId: step.id, optionIndex }),
+      conversationId: conversationIdRef.current,
+      onConversationId: (id: string) => {
+        conversationIdRef.current = id;
+      },
+      // Autorovaná odpověď scénáře (P1-GPT-03): S2 učební
+      // text serverový stav nezakládá, S3/S4 se hlásí vždy.
+      safetyEventSource: "authored_option" as const,
+    };
+    /* Sdílená brána Safety Core (P1-GPT-03): autorovaná
+       odpověď, která by byla S3/S4, dostane okamžitě pevnou
+       deterministickou odpověď bez čekání na síť, událost
+       se hlásí serveru fire-and-forget (cooldown 24 h) a
+       hovor se zamkne (safetyLocked, jde jen ukončit
+       trénink) — krok se nepočítá ani neposouvá. S1/S2
+       autorovaný text běží dál jako dřív: askAiSmart brána
+       vrátí pevný text, validace ho odmítne a použije se
+       připravená odpověď scénáře. */
+    const safetyVerdict = checkSafetyGate(
+      ai, aiContext, [...historyRef.current], aiPrivacy,
+    );
+    if (safetyVerdict?.locked && safetyVerdict.reply) {
+      if (logIdRef.current) {
+        appendCallLog(logIdRef.current, "dispatcher", safetyVerdict.reply, "fallback");
+      }
+      setLastDisp(safetyVerdict.reply);
+      setSafetyLocked(true);
+      setAnswering(false);
+      shouldAutoSpeak(settings.tts, settings.calmMode) &&
+        speakWithVoice(safetyVerdict.reply, settings);
+      return;
+    }
+    const nextResults = [...results, { ok: option.ok, tip: option.tip, skill: step.skill }];
+    setResults(nextResults);
+    // P1-GPT-01: schválená odpověď s kritickou/zápornou
+    // instrukcí („Ty dovnitř nechoď“, „nikdy“, „nesmíš“ …)
+    // se generativně neparafrázuje — AI se vůbec nevolá
+    // (ani serverová, ani přímá cesta) a níže se deterministicky
+    // použije přesné předpřipravené znění. Validátor je druhá
+    // vrstva pro případ, že by parafráze přesto vznikla.
+    if (
+      (isAiReady(ai) || isServerAiReady(ai)) &&
+      aiRephraseAvailable(aiContext) &&
+      !hasCriticalInstruction(option.reply)
+    ) {
       /* AI dispečer: odpověď generuje AI (1.16.0: serverová cesta,
          jinak přímá cesta podle poskytovatele — Gemini/Groq/
          OpenRouter). AI smí jen přeformulovat schválenou
@@ -286,16 +354,9 @@ export default function CallScreen({ scenario, dialedNumber, settings, profile, 
         aiPrivacy,
       );
       const history = [...historyRef.current];
-      askAiSmart(ai, systemPrompt, history, aiPrivacy, {
-        personaId: persona.id,
-        line: lineNumber,
-        language: settings.language,
-        // P1-03: server si schválenou odpověď najde v katalogu
-        // podle ID a zvaliduje význam; vlastní scénář ID nemá.
-        ...(scenario.custom || !step.id
-          ? {}
-          : { scenarioId: scenario.id, stepId: step.id, optionIndex }),
-      })
+      // P1-03: server si schválenou odpověď najde v katalogu
+      // podle ID a zvaliduje význam.
+      askAiSmart(ai, systemPrompt, history, aiPrivacy, aiContext)
         .then((replyText) => {
           if (seq !== callSeqRef.current || !aliveRef.current) return;
           const check = validateAiReply(replyText, option.reply);
@@ -312,7 +373,8 @@ export default function CallScreen({ scenario, dialedNumber, settings, profile, 
       return;
     }
 
-    /* Předpřipravený dispečer (AI vypnuté nebo bez klíče). */
+    /* Předpřipravený dispečer (AI vypnuté, bez klíče, nebo
+       kritická instrukce podle P1-GPT-01 — přesné znění). */
     window.setTimeout(() => {
       if (seq !== callSeqRef.current || !aliveRef.current) return;
       const reply = fillAddress(option.reply, settings);
@@ -405,6 +467,14 @@ export default function CallScreen({ scenario, dialedNumber, settings, profile, 
           ✕ Ukončit trénink
         </button>
       </div>
+      {(isAiReady(settings.ai) || isServerAiReady(settings.ai)) &&
+        (settings.language === "sk" || scenario.custom) && (
+          <p className="hint-text" role="status">
+            {settings.language === "sk"
+              ? "AI preformulovanie je pre slovenčinu a vlastné scenáre dočasne vypnuté — dispečer používa pripravený text."
+              : "AI přeformulování je pro slovenštinu a vlastní scénáře dočasně vypnuté — dispečer používá připravený text."}
+          </p>
+        )}
       <div className="call-persona">
         <img className="avatar-img" src={assetUrl(AVATARS[persona.avatar].file)} alt={`${persona.name}, ${persona.title}`} width="76" height="76" />
         <div className="call-persona-main">
@@ -438,7 +508,7 @@ export default function CallScreen({ scenario, dialedNumber, settings, profile, 
             <div aria-live="polite">
               {answering ? (
                 <span className="typing">Dispečer píše…</span>
-              ) : done ? (
+              ) : done || safetyLocked ? (
                 <span className="call-reply" style={{ whiteSpace: "pre-line" }}>{lastDisp}</span>
               ) : (
                 <>
@@ -447,13 +517,13 @@ export default function CallScreen({ scenario, dialedNumber, settings, profile, 
                 </>
               )}
             </div>
-            {!done && !answering && readText && (
+            {!done && !safetyLocked && !answering && readText && (
               <button type="button" className="call-read-btn" onClick={() => speakWithVoice(readText, settings)}>
                 <IconSound size={22} /> Přečíst otázku
               </button>
             )}
           </div>
-          {!done && step && !answering && !showRescue && !showFear && (
+          {!done && !safetyLocked && step && !answering && !showRescue && !showFear && (
             <>
               {!voiceBusy && (
                 <div className="answers">
@@ -491,28 +561,28 @@ export default function CallScreen({ scenario, dialedNumber, settings, profile, 
                 <div className="brake-row">
                   {settings.rescueButton !== false && (
                     <>
-                      <button className="brake-btn" onClick={() => setShowRescue(true)}>
+                      <button ref={rescueBtnRef} className="brake-btn" onClick={() => setShowRescue(true)}>
                         Nevím, co říct
                       </button>
-                      <button className="brake-btn" onClick={() => setShowFear(true)}>
+                      <button ref={fearBtnRef} className="brake-btn" onClick={() => setShowFear(true)}>
                         Bojím se
                       </button>
                     </>
                   )}
-                  <button className="brake-btn tahak-btn" onClick={() => setShowCard(true)}>
+                  <button ref={cardBtnRef} className="brake-btn tahak-btn" onClick={() => setShowCard(true)}>
                     Můj tahák
                   </button>
                 </div>
               )}
             </>
           )}
-          {!done && showRescue && !answering && (
+          {!done && !safetyLocked && showRescue && !answering && (
             <RescueCard onSaySentence={sayRescueSentence} onBack={() => setShowRescue(false)} />
           )}
-          {!done && showFear && !answering && (
+          {!done && !safetyLocked && showFear && !answering && (
             <FearCard onSaySentence={sayFearSentence} onBack={() => setShowFear(false)} />
           )}
-          {!done && <p className="call-note">Odpověz v klidu. Nezavěšuj první.</p>}
+          {!done && !safetyLocked && <p className="call-note">Odpověz v klidu. Nezavěšuj první.</p>}
           {done && readText && (
             <button className="read-btn" onClick={() => speakWithVoice(readText, settings)}>
               <IconSound size={18} /> Přečíst
