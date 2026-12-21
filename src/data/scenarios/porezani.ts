@@ -135,7 +135,7 @@ export const POREZANI: Scenario = {
   id: "porezani",
   seq: 18,
   icon: "🩹",
-  illustration: "illustrations/cut.svg",
+  illustration: "images/spot/scenar-rez.webp",
   safetyBefore: "Nesahej do rány. Přitlač na ni čistý kapesník.",
   safetyAfter: "Nepouštěj kapesník z rány a nech telefon zapnutý. Dispečer může volat zpátky.",
   category: "zdravi",
