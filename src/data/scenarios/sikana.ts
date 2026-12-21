@@ -132,7 +132,7 @@ export const SIKANA: Scenario = {
   id: "sikana",
   seq: 21,
   icon: "🛑",
-  illustration: "illustrations/sikana.svg",
+  illustration: "images/spot/scenar-sikana.webp",
   safetyBefore: "Nejdřív to řekni někomu dospělému. Když ti někdo ubližuje právě teď a nikdo dospělý u tebe není, volej 158.",
   safetyAfter: "Řekni to někomu dospělému a říkej to tak dlouho, dokud ti někdo nepomůže. O Lince bezpečí 116 111 ti dospělý řekne víc — tam se volá pro radu, když nejde o nebezpečí právě teď.",
   category: "bezpecnost",
