@@ -6,8 +6,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  licenseVerifyEmailTemplate,
   normalizeMailLanguage,
   resetEmailTemplate,
+  teacherInviteEmailTemplate,
   verificationEmailTemplate,
 } from "./server/mail.mjs";
 import { readFileSync } from "node:fs";
@@ -54,4 +56,22 @@ test("server předává jazyk požadavku do šablon, admin zůstává česky", (
   assert.ok(server.includes("queueVerificationEmail(userId, email, requestMailLanguage(req))"));
   const mail = readFileSync(new URL("./server/mail.mjs", import.meta.url), "utf8");
   assert.ok(mail.includes("[Bezpečně se Samem] Nový ticket"), "admin upozornění má zůstat česky");
+});
+
+test("P1-5: ověření licence a pozvánka učitele CZ i SK s platností odkazu", () => {
+  const licLink = "https://zachranar.tatovacesta.cz/zadost-o-licenci.html#overeni=TOKEN";
+  const cs = licenseVerifyEmailTemplate("cs", { link: licLink, organizationName: "ZŠ Příklad", usageType: "school" });
+  assert.ok(cs.text.includes(licLink) && cs.text.includes("Odkaz platí 7 dní"));
+  const sk = licenseVerifyEmailTemplate("sk", { link: licLink, organizationName: "ZŠ Príklad", usageType: "school" });
+  assert.ok(sk.subject.includes("Overte e-mail"));
+  assert.ok(sk.text.includes(licLink) && sk.text.includes("Odkaz platí 7 dní"));
+  assert.ok(!/Bezpečně|ověřte|žádost o bezplatnou/.test(sk.subject + sk.text), "SK licence obsahuje češtinu");
+
+  const invLink = "https://zachranar.tatovacesta.cz/app/#pozvanka-ucitele=TOKEN";
+  const invCs = teacherInviteEmailTemplate("cs", { link: invLink, organizationName: "ZŠ Příklad" });
+  assert.ok(invCs.text.includes(invLink) && invCs.text.includes("Odkaz platí 14 dní"));
+  const invSk = teacherInviteEmailTemplate("sk", { link: invLink, organizationName: "ZŠ Príklad" });
+  assert.ok(invSk.subject.includes("Pozvánka do školskej licencie"));
+  assert.ok(invSk.text.includes(invLink) && invSk.text.includes("Odkaz platí 14 dní"));
+  assert.ok(!/Bezpečně|správce školy|Pozvánku přijmete/.test(invSk.subject + invSk.text), "SK pozvánka obsahuje češtinu");
 });

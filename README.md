@@ -70,7 +70,7 @@ Vývoj probíhá s pomocí umělé inteligence — Muse (Sofie), ChatGPT a Googl
 - **Slovenština** — nastavení jazyka čeština/slovenština pro celou
   aplikaci; překlad zatím neprošel revizí rodilým mluvčím a u podmínek
   rozhoduje české znění.
-- **Android / APK 1.20.3 beta** (versionCode 12007): tenký WebView
+- **Android / APK 1.20.7 beta** (versionCode 12011): tenký WebView
   obal nad stejnou aplikací jako web/PWA (`bezpecne-se-samem-android`).
   Stará APK 1.18.7 je kvůli známým vážným vadám stažená a nepoužívá se.
   V APK je hlasový vstup záměrně vypnutý a passkey/Google přihlášení
@@ -140,7 +140,7 @@ src/
     SettingsScreen.tsx nastavení pro rodiče
     AddressQuiz.tsx   kvíz na adresu
     CustomList.tsx / CustomEditor.tsx  vlastní situace rodičů
-    DownloadApkScreen.tsx stránka „APK 1.20.3 beta" (obal nad stejnou aplikací)
+    DownloadApkScreen.tsx stránka „APK 1.20.7 beta" (obal nad stejnou aplikací)
     ...
 ```
 
@@ -228,20 +228,24 @@ a sjednocení verze popisuje `REPRODUKOVATELNY-BUILD.md`.
    do nasazovacího balíčku se dostanou při balení; seznam a postup
    viz `REPRODUKOVATELNY-BUILD.md`. **APK se nenabízí** (viz „Stav
    platforem").
-3. Verze se sjednocuje na všech místech najednou: `package.json`
-   (aplikace i backend), kořenový `version.json`, `APP_VERSION`
-   v `src/data/changelog.ts` a záznam v `CHANGELOG.md`. Kontrola
-   a nastavení: `node scripts/kontrola-verze.mjs [--nastav X.Y.Z]`.
+3. Každá služba má vlastní verzi (od 15. 12. 2026, viz
+   `docs/verze-sluzeb.md`): mění se jen verze měněné služby všude,
+   kde žije, a manifest `verze-sluzeb.json` ve všech stromech.
+   Verze aplikace žije v `package.json`, kořenovém `version.json`,
+   `APP_VERSION` a záznamu v `CHANGELOG.md`. Kontrola verzí:
+   `node scripts/kontrola-verze.mjs`.
    Patička s verzí se bere z `APP_VERSION`.
    Pozor (PWA-005): `dist/version.json` generovaný při buildu
    (verze + čas buildu, kontrola nové verze v aplikaci) je jiný
    soubor než kořenové `version.json` (verze + changelog vydání);
    sloučení by rozbilo externí čtenáře kořenového souboru.
 
-## Stav platforem (1.20.3)
+## Stav platforem (1.20.7)
 
-- **Web, PWA, plain web i Android APK 1.20.3 beta** (versionCode
-  12007) jsou jedna platforma — stejný obsah a chování, liší se jen
+Samostatné verze služeb (od 15. 12. 2026). Stav k 17. 12. 2026: **produkce** aplikace/APK 1.20.6/12010, backend/web 1.20.10, Synthesis Control 1.20.17. **Lokálně připravený balíček vlny SYN-VLNA-2026-12-01** (Synthesis Updater, čeká na schválení Jiřího konkrétní verze, nenasazeno): aplikace/APK 1.20.7/12011; backend, web ani Control se tímto balíčkem nemění. Verdikt pro veřejnou betu **BLOCKED**; `freeCall` a `safetyExit` zůstávají vypnuté. Která kombinace spolu běží, říká manifest `verze-sluzeb.json`; podrobnosti v `docs/verze-sluzeb.md`.
+
+- **Web, PWA, plain web i Android APK 1.20.7 beta** (versionCode
+  12011) jsou jedna platforma — stejný obsah a chování, liší se jen
   rozložení. APK je tenký WebView obal nad stejnou aplikací
   (`bezpecne-se-samem-android`), ne starý nativní kód.
 - **Stará APK 1.18.7 je stažená a nepoužívá se.** Známé vážné vady

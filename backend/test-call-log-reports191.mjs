@@ -24,7 +24,7 @@ const payload = {
               { role: "dispatcher", text: "Kde jsi?", source: "ai" }] }],
 };
 test("bez souhlasu 400, se souhlasem uloží anonymizovaně", async () => {
-  assert.equal(SCHEMA_VERSION, 6);
+  assert.equal(SCHEMA_VERSION, 17); // šablony odpovědí podpory (ticket_reply_templates)
   assert.equal((await req("/api/call-log-reports", { method: "POST", body: JSON.stringify({ ...payload, consent: false }) })).status, 400);
   const ok = await req("/api/call-log-reports", { method: "POST", body: JSON.stringify(payload) });
   assert.equal(ok.status, 201);

@@ -137,7 +137,7 @@ test("P1-3 registrace admin e-mailu bez SMTP: neověřený user, nikdy admin", a
   const reg = await post(req, "/api/auth/register", {
     email: "sef@example.cz",
     password: "heslo12345",
-    termsAccepted: true, termsVersion: "podminky-2026-12-14",
+    termsAccepted: true, termsVersion: "podminky-2026-12-15",
   });
   assert.equal(reg.status, 201);
   assert.equal(reg.body.role, "user");
@@ -214,7 +214,7 @@ test("P1-3 vypršelý token neověří; ruční povýšení neověřeného 409",
   const reg = await post(req, "/api/auth/register", {
     email: "druhy@example.cz",
     password: "heslo12345",
-    termsAccepted: true, termsVersion: "podminky-2026-12-14",
+    termsAccepted: true, termsVersion: "podminky-2026-12-15",
   });
   assert.equal(reg.status, 201);
 
@@ -293,7 +293,7 @@ test("P1-3 reset hesla odkazem z e-mailu účet ověří", async () => {
   const reg = await post(req, "/api/auth/register", {
     email: "reset@example.cz",
     password: "heslo12345",
-    termsAccepted: true, termsVersion: "podminky-2026-12-14",
+    termsAccepted: true, termsVersion: "podminky-2026-12-15",
   });
   assert.equal(reg.body.emailVerified, false);
   const db = openDb();

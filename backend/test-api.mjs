@@ -43,13 +43,25 @@ test("health odpoví ok", async () => {
   assert.equal(body.ok, true);
 });
 
-test("version vrátí aktuální vydání pro automatické aktualizace APK 1.20.3 beta", async () => {
+test("version vrátí vydání backendu 1.20.10 a APK 1.20.6 beta", async () => {
   const { status, body } = await req("/api/version");
   assert.equal(status, 200);
-  // package.json backendu nese verzi poslední APK pro kontrolu
-  // aktualizací v Androidu, ne verzi webového vydání.
-  assert.equal(body.version, "1.20.3");
-  assert.equal(body.versionCode, 12007);
+  // Etapy Controlu a dnešní funkce mění backend 1.20.9, Control
+  // 1.20.10, web 1.20.9 i aplikaci/APK 1.20.5. Bez nasazeného APK
+  // souboru je versionCode záložní hodnota z package.json (12009,
+  // patří aplikaci podle manifestu verze-sluzeb.json) a APK se
+  // nenabízí (apkUrl null níže); s nasazeným souborem 1.20.5
+  // nese /api/version versionCode 12009 a apkVersion 1.20.5 ze
+  // souboru, takže falešná nabídka aktualizace nevznikne
+  // (test-apk-download.mjs).
+  assert.equal(body.version, "1.20.10");
+  assert.equal(body.versionCode, 12010);
+  // Samostatné verze služeb (15. 12. 2026): manifest v odpovědi.
+  assert.equal(body.services.aplikace.verze, "1.20.6");
+  assert.equal(body.services.backend.verze, "1.20.10");
+  assert.equal(body.services.control.verze, "1.20.13");
+  assert.equal(body.services.web.verze, "1.20.10");
+  assert.ok(body.compatibility.backend.includes("<1.21.0"));
   // Bez nasazeného souboru v download adresáři se APK nenabízí;
   // s ním apkUrl míří na /download/bezpecne-se-samem.apk a nese
   // SHA-256 ze souboru (test-apk-download.mjs).

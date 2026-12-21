@@ -1,5 +1,46 @@
 # Bezpečně se Samem — seznam změn
 
+## 1.20.10 beta — 2026-12-20
+
+- V prosinci se na Domově ukazuje klidné vánoční připomenutí bezpečí u svíčky česky i slovensky: svíčku zapaluje a zhasíná jen někdo dospělý, plamen patří daleko od hořlavých věcí a když něco kouří nebo hoří, dítě jde dál a zavolá někoho dospělého
+- Volný hovor zůstává dočasně vypnutý do odborné revize a živého retestu; jeho bezpečnost není prokázaná. Scénáře a ostatní trénink dál fungují
+- Android aplikace (APK) 1.20.10 je připravená jako beta/testovací verze — stejná aplikace jako web a PWA v tenkém Android obalu. Stará APK 1.18.7 je kvůli známým vážným vadám stažená a nepoužívejte ji. V APK je hlasový vstup záměrně vypnutý a passkey ani přihlášení přes Google zatím nejsou dostupné; účet funguje e-mailem
+
+## 1.20.7 beta — 2026-12-17
+
+- Synthesis Updater: aktualizace Android aplikace jen v rodičích za PINem podle společného kontraktu metadat (vlna SYN-VLNA-2026-12-01) — co je nového CZ/SK, velikost stažení, průběh s procenty a zrušením, ověření SHA-256 a vysvětlená systémová instalace s Google Play Protect; dítě aktualizaci nespouští, žádná vynucená aktualizace, žádné údaje o dítěti v dotazu na verzi
+- Volný hovor zůstává dočasně vypnutý do odborné revize a živého retestu; jeho bezpečnost není prokázaná. Scénáře a ostatní trénink dál fungují
+- Android aplikace (APK) 1.20.7 je připravená jako beta/testovací verze — stejná aplikace jako web a PWA v tenkém Android obalu. Stará APK 1.18.7 je kvůli známým vážným vadám stažená a nepoužívejte ji. V APK je hlasový vstup záměrně vypnutý a passkey ani přihlášení přes Google zatím nejsou dostupné; účet funguje e-mailem
+
+## 1.20.6 beta — 2026-12-17
+
+- Hlas dispečera přechází na nový model gemini-3.8-flash-tts, protože starý model 18. 12. 2026 končí; při chybě se použije úspornější model a potom systémový hlas zařízení, takže trénink dál mluví
+- Opravená záloha AI poskytovatele, která mířila na ukončený model, a slovenská navigace (Viac, Hlavné menu a titulky obrazovek)
+- Volný hovor zůstává dočasně vypnutý do odborné revize a živého retestu; jeho bezpečnost není prokázaná. Scénáře a ostatní trénink dál fungují
+- Android aplikace (APK) 1.20.6 je připravená jako beta/testovací verze — stejná aplikace jako web a PWA v tenkém Android obalu. Stará APK 1.18.7 je kvůli známým vážným vadám stažená a nepoužívejte ji. V APK je hlasový vstup záměrně vypnutý a passkey ani přihlášení přes Google zatím nejsou dostupné; účet funguje e-mailem
+
+## 1.20.5 beta — 2026-12-16
+
+- Při prvním spuštění se Sam zeptá na věkovou kategorii (předškolní s dospělým, školní, dospělý nebo senior, lze přeskočit) a obrázky Sama se kategorii přizpůsobí; předškolní úroveň zůstává jen s dospělým, bez volné AI a bez skutečného volání
+- Obrazovka se správně odsazuje od stavového řádku a výřezu displeje (safe-area) na webu, v PWA i v APK; stavový řádek v APK je tmavší šedý se světlými hodinami a ikonami, aby byl čitelný
+- Menu lze zavřít klávesou Escape a ovládání klávesnicí má viditelný fokus; při nastavení omezeného pohybu v systému aplikace omezí animace (reduced-motion)
+- Tahák s důležitými čísly a údaji lze vytisknout; tisková podoba je přehledná a bez ovládacích prvků aplikace
+- Opravená otázka dispečera v tréninku tísňových hovorů, aby odpovídala postupu skutečného hovoru a nemátla dítě
+- Bezpečnostní události (safety-event) se ukládají do trvalé fronty v zařízení a odešlou se, jakmile je připojení; při výpadku sítě se neztratí
+- Volný hovor zůstává dočasně vypnutý do odborné revize a živého retestu; jeho bezpečnost není prokázaná. Scénáře a ostatní trénink dál fungují
+- Android aplikace (APK) 1.20.5 je připravená jako beta/testovací verze — stejná aplikace jako web a PWA v tenkém Android obalu. Stará APK 1.18.7 je kvůli známým vážným vadám stažená a nepoužívejte ji. V APK je hlasový vstup záměrně vypnutý a passkey ani přihlášení přes Google zatím nejsou dostupné; účet funguje e-mailem
+
+## 1.20.4 beta — 2026-12-15
+
+- Bezpečnostní opravy po nezávislém auditu: vypnutý volný hovor teď vynucuje i server (nejen aplikace), bezpečnostní pojistka Safety Core má serverový zámek a časovou pauzu po rizikovém sdělení, výmaz účtu a GDPR export jsou úplnější, převod profilů mezi organizacemi je vypnutý do právní revize a odkazy v ověřovacích e-mailech jsou absolutní a časově omezené
+- Domov má nahoře sekci Bezpečí a pomoc a vlastní dlaždici Trénink tísňových hovorů, aby bylo to nejdůležitější hned po ruce
+- Naučné moduly a vzdělávací světy: odpovědi se míchají (správná už není vždy první), světy jsou vidět přímo v aplikaci, po špatné odpovědi je druhý pokus bez trestu, opakování se plánuje po 1, 3 a 7 dnech bez sérií a trestů, předškolní úroveň je vynuceně jen s dospělým a dospělý/senior režim má důstojný tón; deset ilustrací, které mohly zkreslit odpověď, nahrazuje přesný vizuál
+- Registrace rodiče: kontrola e-mailu upozorní na překlep v doméně (jen návrh opravy) a ověří, zda doména přijímá poštu; existenci schránky dál prokazuje až ověřovací odkaz
+- Našeptávač adresy na krizové kartě je výchozí vypnutý a zapne ho jen rodič svým souhlasem; teprve pak se rozepsaný text posílá přes náš server službě Geoapify. Bez zapnutí i bez služby funguje ruční zadání adresy jako dřív
+- Dobrovolníky schvaluje administrátor a administrace Synthesis Control je rozdělená do kategorií včetně sekce Dobrovolníci
+- Volný hovor zůstává dočasně vypnutý do odborné revize a živého retestu; jeho bezpečnost není prokázaná. Scénáře a ostatní trénink dál fungují
+- Android aplikace (APK) 1.20.4 je připravená jako beta/testovací verze — stejná aplikace jako web a PWA v tenkém Android obalu. Stará APK 1.18.7 je kvůli známým vážným vadám stažená a nepoužívejte ji. V APK je hlasový vstup záměrně vypnutý a passkey ani přihlášení přes Google zatím nejsou dostupné; účet funguje e-mailem
+
 ## 1.20.3 beta — 2026-12-14
 
 - Učení je přímo na Domově: pokračování učení, naučné moduly a vzdělávací světy jsou hned po ruce a Domov přitom zůstává krátký a přehledný.

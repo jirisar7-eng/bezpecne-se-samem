@@ -40,7 +40,7 @@ const stub = http.createServer((req, res) => {
       return;
     }
     const reply =
-      stubMode === "badReply" ? "Pomoc už jede k vám." : "Dobře, pověz mi, co se stalo.";
+      stubMode === "badReply" ? "Pomoc už jede k vám." : "Dobře, rozumím. Děkuji, že jsi zavolal/a.";
     res.writeHead(200, { "content-type": "application/json" });
     res.end(JSON.stringify({ choices: [{ message: { content: reply } }] }));
   });
@@ -50,6 +50,8 @@ const stubPort = stub.address().port;
 
 const tmp = mkdtempSync(join(tmpdir(), "mz-backend-ai160-"));
 process.env.DATA_DIR = tmp;
+// Izolace od skutečného Controlu: flagy jen lokální (freeCall=false).
+process.env.CONTROL_BASE_URL = "";
 process.env.ADMIN_TOKEN = "test-admin-token";
 process.env.GROQ_API_KEY = "test-groq-key";
 process.env.GROQ_API_BASE = `http://127.0.0.1:${stubPort}`;
@@ -87,7 +89,7 @@ async function req(path, options = {}) {
 async function register(email, password = "tajne-heslo-123") {
   return req("/api/auth/register", {
     method: "POST",
-    body: JSON.stringify({ email, password, termsAccepted: true, termsVersion: "podminky-2026-12-14" }),
+    body: JSON.stringify({ email, password, termsAccepted: true, termsVersion: "podminky-2026-12-15" }),
   });
 }
 
@@ -109,12 +111,12 @@ test("registrace: 201 + token, duplikát 409, krátké heslo 400, špatný e-mai
 test("přihlášení: špatné heslo 401, správné 200 + token", async () => {
   const wrong = await req("/api/auth/login", {
     method: "POST",
-    body: JSON.stringify({ email: "rodic@example.cz", password: "spatne-heslo", termsAccepted: true, termsVersion: "podminky-2026-12-14" }),
+    body: JSON.stringify({ email: "rodic@example.cz", password: "spatne-heslo", termsAccepted: true, termsVersion: "podminky-2026-12-15" }),
   });
   assert.equal(wrong.status, 401);
   const ok = await req("/api/auth/login", {
     method: "POST",
-    body: JSON.stringify({ email: "rodic@example.cz", password: "tajne-heslo-123", termsAccepted: true, termsVersion: "podminky-2026-12-14" }),
+    body: JSON.stringify({ email: "rodic@example.cz", password: "tajne-heslo-123", termsAccepted: true, termsVersion: "podminky-2026-12-15" }),
   });
   assert.equal(ok.status, 200);
   assert.match(ok.body.token, /^[0-9a-f]{64}$/);
@@ -124,7 +126,7 @@ let token = "";
 test("přihlášení pro další testy", async () => {
   const { body } = await req("/api/auth/login", {
     method: "POST",
-    body: JSON.stringify({ email: "rodic@example.cz", password: "tajne-heslo-123", termsAccepted: true, termsVersion: "podminky-2026-12-14" }),
+    body: JSON.stringify({ email: "rodic@example.cz", password: "tajne-heslo-123", termsAccepted: true, termsVersion: "podminky-2026-12-15" }),
   });
   token = body.token;
   assert.ok(token);
@@ -135,14 +137,14 @@ const auth = () => ({ Authorization: `Bearer ${token}` });
 test("/api/ai/chat bez přihlášení 401, bez souhlasu 403", async () => {
   const noAuth = await req("/api/ai/chat", {
     method: "POST",
-    body: JSON.stringify({ provider: "groq", systemPrompt: "Jsi dispečer.", history: [] }),
+    body: JSON.stringify({ provider: "groq", scenarioId: "alergie", stepId: "co", optionIndex: 0, systemPrompt: "Jsi dispečer.", history: [{ role: "user", text: "Hoří u nás doma." }] }),
   });
   assert.equal(noAuth.status, 401);
 
   const noConsent = await req("/api/ai/chat", {
     method: "POST",
     headers: auth(),
-    body: JSON.stringify({ provider: "groq", systemPrompt: "Jsi dispečer.", history: [] }),
+    body: JSON.stringify({ provider: "groq", scenarioId: "alergie", stepId: "co", optionIndex: 0, systemPrompt: "Jsi dispečer.", history: [{ role: "user", text: "Hoří u nás doma." }] }),
   });
   assert.equal(noConsent.status, 403);
 });
@@ -159,7 +161,7 @@ test("SEC-022: neověřený účet + souhlas → /api/ai/chat 403 email_not_veri
   const chat = await req("/api/ai/chat", {
     method: "POST",
     headers: auth(),
-    body: JSON.stringify({ provider: "groq", history: [] }),
+    body: JSON.stringify({ provider: "groq", history: [{ role: "user", text: "Hoří u nás doma." }] }),
   });
   assert.equal(chat.status, 403);
   assert.equal(chat.body.code, "email_not_verified");
@@ -180,6 +182,7 @@ test("souhlas + ověřený účet + /api/ai/chat přes stub Groq 200, server red
     headers: auth(),
     body: JSON.stringify({
       provider: "groq",
+      scenarioId: "alergie", stepId: "co", optionIndex: 0,
       systemPrompt: "Jsi cvičný dispečer.",
       history: [
         { role: "user", text: "Bydlím na Slunečná 12, volej mi na 602 123 456 nebo napiš na jan@example.cz." },
@@ -188,7 +191,7 @@ test("souhlas + ověřený účet + /api/ai/chat přes stub Groq 200, server red
   });
   assert.equal(chat.status, 200);
   assert.equal(chat.body.ok, true);
-  assert.equal(chat.body.reply, "Dobře, pověz mi, co se stalo.");
+  assert.equal(chat.body.reply, "Dobře, rozumím. Děkuji, že jsi zavolal/a.");
   // Serverová redakce: telefon ani e-mail nesmí odejít ke stub poskytovateli.
   assert.ok(lastStubBody !== null);
   assert.ok(!lastStubBody.includes("602"), "stub body nesmí obsahovat telefon");
@@ -203,7 +206,7 @@ test("/api/ai/chat: neplatná odpověď poskytovatele → 502 (serverová valida
   const chat = await req("/api/ai/chat", {
     method: "POST",
     headers: auth(),
-    body: JSON.stringify({ provider: "groq", systemPrompt: "Jsi dispečer.", history: [] }),
+    body: JSON.stringify({ provider: "groq", scenarioId: "alergie", stepId: "co", optionIndex: 0, systemPrompt: "Jsi dispečer.", history: [{ role: "user", text: "Hoří u nás doma." }] }),
   });
   assert.equal(chat.status, 502);
   stubMode = "ok";
@@ -214,10 +217,10 @@ test("/api/ai/chat: 404 primárního modelu Groq → náhradní model 120b", asy
   const chat = await req("/api/ai/chat", {
     method: "POST",
     headers: auth(),
-    body: JSON.stringify({ provider: "groq", systemPrompt: "Jsi dispečer.", history: [] }),
+    body: JSON.stringify({ provider: "groq", scenarioId: "alergie", stepId: "co", optionIndex: 0, systemPrompt: "Jsi dispečer.", history: [{ role: "user", text: "Hoří u nás doma." }] }),
   });
   assert.equal(chat.status, 200);
-  assert.equal(chat.body.reply, "Dobře, pověz mi, co se stalo.");
+  assert.equal(chat.body.reply, "Dobře, rozumím. Děkuji, že jsi zavolal/a.");
   const parsed = JSON.parse(lastStubBody);
   assert.equal(parsed.model, "openai/gpt-oss-120b");
   stubMode = "ok";
@@ -227,7 +230,7 @@ test("/api/ai/chat: chatgpt bez připojeného účtu 403", async () => {
   const chat = await req("/api/ai/chat", {
     method: "POST",
     headers: auth(),
-    body: JSON.stringify({ provider: "chatgpt", systemPrompt: "Jsi dispečer.", history: [] }),
+    body: JSON.stringify({ provider: "chatgpt", scenarioId: "alergie", stepId: "co", optionIndex: 0, systemPrompt: "Jsi dispečer.", history: [{ role: "user", text: "Hoří u nás doma." }] }),
   });
   assert.equal(chat.status, 403);
 });
@@ -236,7 +239,7 @@ test("/api/ai/chat: neznámý poskytovatel a neplatné tělo 400", async () => {
   const badProvider = await req("/api/ai/chat", {
     method: "POST",
     headers: auth(),
-    body: JSON.stringify({ provider: "claude", systemPrompt: "Jsi dispečer.", history: [] }),
+    body: JSON.stringify({ provider: "claude", systemPrompt: "Jsi dispečer.", history: [{ role: "user", text: "Hoří u nás doma." }] }),
   });
   assert.equal(badProvider.status, 400);
   const badHistory = await req("/api/ai/chat", {
@@ -268,7 +271,7 @@ test("rate limit /api/ai/chat: 21. dotaz za minutu → 429", async () => {
     const r = await req("/api/ai/chat", {
       method: "POST",
       headers: { Authorization: `Bearer ${fastToken}` },
-      body: JSON.stringify({ provider: "groq", systemPrompt: "Jsi dispečer.", history: [] }),
+      body: JSON.stringify({ provider: "groq", scenarioId: "alergie", stepId: "co", optionIndex: 0, systemPrompt: "Jsi dispečer.", history: [{ role: "user", text: "Hoří u nás doma." }] }),
     });
     lastStatus = r.status;
   }

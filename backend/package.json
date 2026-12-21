@@ -1,4 +1,5 @@
 {
+  "changelog": "Backend 1.20.10, Synthesis Control 1.20.10, web 1.20.10, aplikace a APK 1.20.6/12010. Hlas dispečera na novém modelu gemini-3.8-flash-tts, opravená mrtvá záloha AI poskytovatele. Volný hovor (freeCall) zůstává vypnutý do odborné revize. Odborná a právní revize stále čekají.",
   "dependencies": {
     "express": "^4.22.3"
   },
@@ -10,12 +11,11 @@
   "name": "maly-zachranar-backend",
   "private": true,
   "scripts": {
+    "backup": "node scripts/backup.mjs",
     "start": "node server.mjs",
-    "test": "CONTROL_BASE_URL= node --test test-backup.mjs test-api.mjs test-retention.mjs test-ai160.mjs test-ai170.mjs test-tickets.mjs test-p0189.mjs test-passkey-google.mjs test-visitors.mjs test-rbac.mjs test-mail.mjs test-bezpecnost1817.mjs test-ucet1818.mjs test-mail-tls1819.mjs test-bezpecnost1821.mjs test-mail-sk1821.mjs test-sync1822.mjs test-feature-flags190.mjs test-licenses190.mjs test-call-log-reports191.mjs test-control-flags191.mjs test-control-hairpin192.mjs test-resolver192.mjs test-p1p2opravy.mjs test-p2p3-193.mjs test-safety-core193.mjs test-fullsync1200.mjs test-apk-download.mjs test-volunteer.mjs test-volunteer-admin.mjs test-safeguarding.mjs",
-    "backup": "node scripts/backup.mjs"
+    "test": "CONTROL_BASE_URL= EMAIL_MX_CHECK=off node --test test-backup.mjs test-api.mjs test-retention.mjs test-ai160.mjs test-ai170.mjs test-tickets.mjs test-p0189.mjs test-passkey-google.mjs test-visitors.mjs test-rbac.mjs test-mail.mjs test-bezpecnost1817.mjs test-ucet1818.mjs test-mail-tls1819.mjs test-bezpecnost1821.mjs test-mail-sk1821.mjs test-sync1822.mjs test-feature-flags190.mjs test-licenses190.mjs test-call-log-reports191.mjs test-control-flags191.mjs test-control-hairpin192.mjs test-resolver192.mjs test-p1p2opravy.mjs test-p2p3-193.mjs test-safety-core193.mjs test-safety-adversarial-p12.mjs test-safety-lock-p12.mjs test-safety-gpt0203-p2.mjs test-validator-parity-p12.mjs test-fullsync1200.mjs test-apk-download.mjs test-volunteer.mjs test-volunteer-admin.mjs test-safeguarding.mjs test-volunteer-permissions-comms.mjs test-usage-licenses-limits.mjs test-gdpr-vymaz-export-p14.mjs test-freecall-api.mjs test-qa-fail2-licence.mjs test-spravce-skoly-navazani.mjs test-p2-0309.mjs test-email-check.mjs test-address-suggest.mjs test-control-admin.mjs test-least-access.mjs test-volunteer-work.mjs test-ticket-templates.mjs test-bulk-ops.mjs test-web-blocks.mjs test-sofie-chat.mjs test-admin-override.mjs test-validator-p1gpt01.mjs test-volunteer-roles-web.mjs"
   },
   "type": "module",
-  "version": "1.20.3",
-  "versionCode": 12007,
-  "changelog": "Učení přímo na Domově, dokumenty a smlouvy jen na webu CZ+SK, dobrovolníci s e-smlouvou a přístupem podle role, prohlášení zákonného zástupce při registraci a posílená přístupnost (WCAG), obrázky se Samem pro všech 36 aktivit offline, menší a rychlejší aplikace (code-splitting) a písmo Nunito jako součást aplikace místo načítání z Google Fonts. Volný hovor zůstává vypnutý do odborné revize a živého retestu. Odborná revize stále čeká."
+  "version": "1.20.20",
+  "versionCode": 12014
 }

@@ -26,10 +26,13 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   buildMessage,
+  createMailer,
   encodeHeaderText,
+  licenseVerifyLink,
   parseMailConfig,
   resetLink,
   sendMail,
+  teacherInviteLink,
   verificationLink,
 } from "./server/mail.mjs";
 import { DatabaseSync } from "node:sqlite";
@@ -397,7 +400,7 @@ test("mail: integrace — reset e-mail, upozornění ticket/podnět, log bez hes
   try {
     const registered = await req(backend.base, "/api/auth/register", {
       method: "POST",
-      body: JSON.stringify({ email: "rodic@example.cz", password: "puvodni-heslo-1", termsAccepted: true, termsVersion: "podminky-2026-12-14" }),
+      body: JSON.stringify({ email: "rodic@example.cz", password: "puvodni-heslo-1", termsAccepted: true, termsVersion: "podminky-2026-12-15" }),
     });
     assert.equal(registered.status, 201);
     assert.equal(registered.body.emailVerified, false);
@@ -495,12 +498,12 @@ test("mail: integrace — reset e-mail, upozornění ticket/podnět, log bez hes
     assert.equal(reset.status, 200);
     const loginNew = await req(backend.base, "/api/auth/login", {
       method: "POST",
-      body: JSON.stringify({ email: "rodic@example.cz", password: "nove-heslo-2", termsAccepted: true, termsVersion: "podminky-2026-12-14" }),
+      body: JSON.stringify({ email: "rodic@example.cz", password: "nove-heslo-2", termsAccepted: true, termsVersion: "podminky-2026-12-15" }),
     });
     assert.equal(loginNew.status, 200);
     const loginOld = await req(backend.base, "/api/auth/login", {
       method: "POST",
-      body: JSON.stringify({ email: "rodic@example.cz", password: "puvodni-heslo-1", termsAccepted: true, termsVersion: "podminky-2026-12-14" }),
+      body: JSON.stringify({ email: "rodic@example.cz", password: "puvodni-heslo-1", termsAccepted: true, termsVersion: "podminky-2026-12-15" }),
     });
     assert.equal(loginOld.status, 401);
 
@@ -556,7 +559,7 @@ test("mail: integrace — bez SMTP vše běží jako dosud a log to poctivě ře
   try {
     const registered = await req(backend.base, "/api/auth/register", {
       method: "POST",
-      body: JSON.stringify({ email: "rodic@example.cz", password: "puvodni-heslo-1", termsAccepted: true, termsVersion: "podminky-2026-12-14" }),
+      body: JSON.stringify({ email: "rodic@example.cz", password: "puvodni-heslo-1", termsAccepted: true, termsVersion: "podminky-2026-12-15" }),
     });
     // Bez SMTP účet plně aktivní nevznikne (1.18.17).
     assert.equal(registered.body.emailVerified, false);
@@ -619,7 +622,7 @@ test("mail: integrace — chyba SMTP neshodí ani nezdrží request", async () =
   try {
     await req(backend.base, "/api/auth/register", {
       method: "POST",
-      body: JSON.stringify({ email: "rodic@example.cz", password: "puvodni-heslo-1", termsAccepted: true, termsVersion: "podminky-2026-12-14" }),
+      body: JSON.stringify({ email: "rodic@example.cz", password: "puvodni-heslo-1", termsAccepted: true, termsVersion: "podminky-2026-12-15" }),
     });
     const started = Date.now();
     const resetReq = await req(backend.base, "/api/auth/reset-request", {
@@ -649,4 +652,74 @@ test("mail: integrace — chyba SMTP neshodí ani nezdrží request", async () =
   } finally {
     await backend.stop();
   }
+});
+
+test("P1-5: odkazy licence a pozvánky učitele jsou absolutní, token ve fragmentu", () => {
+  const def = parseMailConfig({ SMTP_HOST: "mail.example.cz", SMTP_FROM: "sam@example.cz" }, []);
+  assert.equal(def.publicBaseUrl, "https://zachranar.tatovacesta.cz");
+  assert.equal(
+    licenseVerifyLink(def, "abc123", "cs"),
+    "https://zachranar.tatovacesta.cz/zadost-o-licenci.html#overeni=abc123",
+  );
+  assert.equal(
+    licenseVerifyLink(def, "abc123", "sk"),
+    "https://zachranar.tatovacesta.cz/sk/zadost-o-licenci.html#overeni=abc123",
+  );
+  assert.equal(
+    teacherInviteLink(def, "abc123"),
+    "https://zachranar.tatovacesta.cz/app/#pozvanka-ucitele=abc123",
+  );
+  // Vlastní APP_BASE_URL: licence míří na origin, pozvánka do aplikace.
+  const custom = parseMailConfig(
+    {
+      SMTP_HOST: "mail.example.cz", SMTP_FROM: "sam@example.cz",
+      APP_BASE_URL: "https://sam.example.cz/app/",
+    },
+    [],
+  );
+  assert.equal(custom.enabled, true);
+  assert.equal(
+    licenseVerifyLink(custom, "t", "cs"),
+    "https://sam.example.cz/zadost-o-licenci.html#overeni=t",
+  );
+  assert.equal(teacherInviteLink(custom, "t"), "https://sam.example.cz/app/#pozvanka-ucitele=t");
+  // Samostatný PUBLIC_BASE_URL pro web mimo doménu aplikace.
+  const pub = parseMailConfig(
+    {
+      SMTP_HOST: "mail.example.cz", SMTP_FROM: "sam@example.cz",
+      APP_BASE_URL: "https://sam.example.cz/app/",
+      PUBLIC_BASE_URL: "https://www.example.cz/",
+    },
+    [],
+  );
+  assert.equal(pub.enabled, true);
+  assert.equal(
+    licenseVerifyLink(pub, "t", "cs"),
+    "https://www.example.cz/zadost-o-licenci.html#overeni=t",
+  );
+});
+
+test("P1-5: neplatná APP_BASE_URL/PUBLIC_BASE_URL = e-maily fail-closed vypnuté", async () => {
+  for (const env of [
+    { APP_BASE_URL: "/app/" },
+    { APP_BASE_URL: "zachranar.tatovacesta.cz/app/" },
+    { APP_BASE_URL: "http://zachranar.tatovacesta.cz/app/" },
+    { APP_BASE_URL: "https://zachranar.tatovacesta.cz/app/?x=1" },
+    { PUBLIC_BASE_URL: "https://example.cz/cesta" },
+    { PUBLIC_BASE_URL: "relativni" },
+  ]) {
+    const cfg = parseMailConfig(
+      { SMTP_HOST: "mail.example.cz", SMTP_FROM: "sam@example.cz", ...env },
+      [],
+    );
+    assert.equal(cfg.enabled, false, JSON.stringify(env));
+    assert.ok(cfg.warnings.length > 0);
+    assert.ok(!cfg.warnings.join(" ").includes("example.cz"), "varování bez hodnot");
+    const mailer = createMailer(cfg, { error() {} });
+    assert.equal(await mailer.sendLicenseVerifyEmail("a@skola.cz", { token: "t" }), false);
+    assert.equal(await mailer.sendTeacherInviteEmail("a@skola.cz", { token: "t" }), false);
+  }
+  // Odkazové funkce samy o sobě nikdy nevyrábějí relativní odkaz.
+  assert.equal(licenseVerifyLink({ appBaseUrl: "/app/" }, "t", "cs"), null);
+  assert.equal(teacherInviteLink({ appBaseUrl: "neni-url" }, "t"), null);
 });
