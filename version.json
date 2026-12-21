@@ -1,5 +1,5 @@
 {
-  "version": "1.20.3",
-  "versionCode": 12007,
-  "changelog": "Učení přímo na Domově, dokumenty a smlouvy jen na webu CZ+SK, dobrovolníci s e-smlouvou a přístupem podle role, prohlášení zákonného zástupce při registraci a posílená přístupnost (WCAG), obrázky se Samem pro všech 36 aktivit offline, menší a rychlejší aplikace (code-splitting) a písmo Nunito jako součást aplikace místo načítání z Google Fonts. Volný hovor zůstává vypnutý do odborné revize a živého retestu. Odborná revize stále čeká."
+  "version": "1.20.10",
+  "versionCode": 12014,
+  "changelog": "V prosinci se na Domově ukazuje klidné vánoční připomenutí bezpečí u svíčky česky i slovensky: svíčku zapaluje a zhasíná jen někdo dospělý, plamen patří daleko od hořlavých věcí a když něco kouří nebo hoří, dítě jde dál a zavolá někoho dospělého. Volný hovor zůstává dočasně vypnutý do odborné revize a živého retestu; jeho bezpečnost není prokázaná. Scénáře a ostatní trénink dál fungují."
 }
