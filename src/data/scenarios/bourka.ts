@@ -135,7 +135,7 @@ export const BOURKA: Scenario = {
   id: "bourka",
   seq: 22,
   icon: "⛈️",
-  illustration: "illustrations/bourka.svg",
+  illustration: "images/spot/scenar-bourka.webp",
   safetyBefore: "Jdi dovnitř nebo dál od vody. Nechoď do vody a nechoď pod stromy.",
   safetyAfter: "Zůstaň na suchém místě, dál od vody, a nech telefon zapnutý.",
   category: "bezpecnost",
