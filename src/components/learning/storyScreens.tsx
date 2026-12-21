@@ -11,6 +11,7 @@
  * chování se nemění.
  */
 import { visibleItems, type TopicPreferences } from "../../data/learning185";
+import type { AppLanguage } from "../../types";
 import { DECISION_STORIES } from "../../data/decisionStories185";
 import { SPOT_DANGER_SCENES } from "../../data/spotDanger185";
 import { SOCIAL_STORIES } from "../../data/socialStories185";
@@ -75,7 +76,7 @@ export function SocialStoriesListScreen({ topics, onSelect, onBack }: ListProps)
   );
 }
 
-export function SocialStoryDetailScreen({ id, onBack }: DetailProps) {
+export function SocialStoryDetailScreen({ id, language, onBack }: DetailProps & { language?: AppLanguage }) {
   const story = SOCIAL_STORIES.find((x) => x.id === id);
-  return story ? <SocialStoryDetail story={story} onBack={onBack} /> : null;
+  return story ? <SocialStoryDetail story={story} language={language} onBack={onBack} /> : null;
 }
