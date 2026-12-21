@@ -6,6 +6,7 @@ import {
 import { assetUrl } from "../lib/assetUrl";
 import { isAndroidShell, printCurrentPage, saveBlobDownload } from "../lib/androidShell";
 import { buildBarrierMask, findFillSeed, floodFillRegion, hexToRgb } from "../lib/coloringFill";
+import { useEscapeLayer } from "../lib/escapeMenu";
 
 /**
  * Omalovánky (1.18.22) — 39 linkových obrázků v kategoriích a
@@ -81,6 +82,12 @@ export default function ColoringScreen({ onBack }: { onBack: () => void }) {
   const [future, setFuture] = useState<FillOp[][]>([]);
   const [confirmClear, setConfirmClear] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
+  /* Escape menu (P3): Escape nejdřív zruší potvrzení smazání,
+     jinak zavře panel Další; obrázek nikdy nemaže. */
+  const moreBtnRef = useRef<HTMLButtonElement>(null);
+  const clearBtnRef = useRef<HTMLButtonElement>(null);
+  useEscapeLayer(moreOpen, () => setMoreOpen(false), () => moreBtnRef.current);
+  useEscapeLayer(confirmClear, () => setConfirmClear(false), () => clearBtnRef.current);
   const [status, setStatus] = useState("");
   const [ready, setReady] = useState(false);
   const [loadError, setLoadError] = useState(false);
@@ -429,7 +436,7 @@ export default function ColoringScreen({ onBack }: { onBack: () => void }) {
             <button type="button" className="coloring-tool" aria-label="Přiblížit obrázek" onClick={() => changeZoom(zoom * 1.5)} disabled={zoom >= 4}><span aria-hidden="true">＋</span>Blíž</button>
             <button type="button" className="coloring-tool" aria-label="Oddálit obrázek" onClick={() => changeZoom(zoom / 1.5)} disabled={zoom <= 1}><span aria-hidden="true">−</span>Dál</button>
             <button type="button" className="coloring-tool" onClick={() => changeZoom(1)} disabled={zoom === 1}><span aria-hidden="true">⛶</span>Celý</button>
-            <button type="button" className={`coloring-tool${moreOpen ? " on" : ""}`} aria-expanded={moreOpen} onClick={() => setMoreOpen((v) => !v)}><span aria-hidden="true">⋯</span>Další</button>
+            <button ref={moreBtnRef} type="button" className={`coloring-tool${moreOpen ? " on" : ""}`} aria-expanded={moreOpen} onClick={() => setMoreOpen((v) => !v)}><span aria-hidden="true">⋯</span>Další</button>
           </div>
           {moreOpen && (
             <div className="coloring-more">
@@ -445,7 +452,7 @@ export default function ColoringScreen({ onBack }: { onBack: () => void }) {
                   <button type="button" className="btn ghost" onClick={() => setConfirmClear(false)}>Ne, nechat</button>
                 </>
               ) : (
-                <button type="button" className="btn ghost" onClick={() => setConfirmClear(true)} disabled={ops.length === 0}>Smazat vše</button>
+                <button ref={clearBtnRef} type="button" className="btn ghost" onClick={() => setConfirmClear(true)} disabled={ops.length === 0}>Smazat vše</button>
               )}
               <button type="button" className="btn ghost" onClick={savePng} disabled={!ready}>Uložit jako obrázek</button>
               <button type="button" className="btn primary" onClick={printColored} disabled={!ready}>Vytisknout vybarvenou</button>
