@@ -43,7 +43,7 @@
       <a class="brand" href="index.html">
         <span class="brand-mark"><img src="images/sam-mascot.svg" alt="Sam, maskot programu Bezpečně se Samem" width="44" height="42"></span>
         <span class="brand-name">Bezpečně se Samem</span>
-        <span class="brand-ver">web 1.20.3 beta</span>
+        <span class="brand-ver">web 1.20.10 beta</span>
       </a>
       <div class="lang-switch" role="group" aria-label="Jazyk / Jazyk"><a href="ochrana-osobnich-udaju.html" data-lang="cs" class="active" aria-current="true">CZ</a><a href="sk/ochrana-osobnich-udaju.html" data-lang="sk" hreflang="sk">SK</a></div>
       <a class="account-btn" href="/app/?ucet=1&lang=cs">Přihlásit / Registrace</a>
@@ -75,9 +75,9 @@
     <section class="section">
       <div class="wrap narrow">
         <h1>Zásady ochrany osobních údajů (PUB-03)</h1>
-        <p class="section-lead">Informační povinnost podle čl. 13 a 14 GDPR. Poslední aktualizace: 14. prosince 2026, verze podminky-2026-12-14. Text zatím neprošel právní revizí. Podrobné znění je v <a href="podminky.html#kapitola-9">Podmínkách, kapitola 9</a>; tato stránka je jeho přehledná podoba.</p>
+        <p class="section-lead">Informační povinnost podle čl. 13 a 14 GDPR. Poslední aktualizace: 15. prosince 2026, verze podminky-2026-12-15. Text zatím neprošel právní revizí. Podrobné znění je v <a href="podminky.html#kapitola-9">Podmínkách, kapitola 9</a>; tato stránka je jeho přehledná podoba.</p>
         <h2>Správce</h2>
-        <p>Správcem je Jiří Šár, fyzická osoba nepodnikatel (viz <a href="provozovatel.html">Informace o provozovateli</a>). Pověřenec pro ochranu osobních údajů není ustanoven. Korespondenční adresa: <span data-nosnippet><button type="button" class="btn outline addr-reveal" data-a="MTAgNTUzICw5NCBlY2l2b2tuYUogLHLDocWgIMOtxZlpSg==">Zobrazit korespondenční adresu</button> <span class="addr-out" aria-live="polite"></span></span>; kontakt elektronicky přes aplikaci a web.</p>
+        <p>Správcem je Jiří Šár, fyzická osoba nepodnikatel (viz <a href="provozovatel.html">Informace o provozovateli</a>). Pověřenec pro ochranu osobních údajů není ustanoven. Korespondenční adresa: <span data-nosnippet><button type="button" class="btn outline addr-reveal" data-a="MTAgNTM1ICw5NCBlY2l2b2tuYUogLHLDocWgIMOtxZlpSg==">Zobrazit korespondenční adresu</button> <span class="addr-out" aria-live="polite"></span></span>; kontakt elektronicky přes aplikaci a web.</p>
         <h2>Základní zásada</h2>
         <p>Aplikace funguje <strong>bez účtu a jen v zařízení</strong>. Na server se osobní údaje ukládají jen se souhlasem rodiče (zákonného zástupce), který lze kdykoli odvolat; po odvolání se data ze serveru vymažou. Účet zakládá jen rodič, děti jsou profily pod ním. Souhlas dítěte se zpracováním v souvislosti se službou informační společnosti: v ČR od 15 let (§ 7 zákona č. 110/2019 Sb.), na Slovensku od 16 let (čl. 8 GDPR, § 15 zákona č. 18/2018 Z. z.) — v této aplikaci souhlasy vždy uděluje dospělý zákonný zástupce po výslovném prohlášení. Server eviduje účet, druh souhlasu, čas, verzi textu, jazyk, zemi a prohlášení zákonného zástupce; odvolání je možné kdykoli a maže synchronizovaná data, resp. celý trezor.</p>
         <h2>Účely, právní základy a doby uložení</h2>
@@ -86,17 +86,18 @@
           <li><strong>Synchronizace profilů, pokroku a krizové karty</strong> — souhlas zákonného zástupce (čl. 6 odst. 1 písm. a) GDPR); do odvolání souhlasu, pak okamžitý výmaz ze serveru.</li>
           <li><strong>Šifrovaný trezor</strong> (API klíče, záznamy, koncepty; jen šifrovaný text) — souhlas; do odvolání. Výchozí vypnutý.</li>
           <li><strong>AI dispečer</strong> — jen po zapnutí rodičem; redigovaný text hovoru příjemci podle volby rodiče (viz <a href="ai-informace.html">Informace o AI</a>).</li>
-          <li><strong>Podněty a kontaktní zprávy</strong> — souhlas; kontaktní údaj po vyřízení, text nejdéle 12 měsíců po vyřízení.</li>
+          <li><strong>Podněty a kontaktní zprávy</strong> — souhlas; kontaktní údaj po vyřízení, text nejdéle 12 měsíců po vyřízení. Při smazání účtu se tickety a podněty vázané na e-mail účtu anonymizují (kontakt i text) a zůstane jen anonymizovaná evidence podle retence.</li>
           <li><strong>Anonymní statistiky</strong> — souhrnné počty bez identifikace, bez cookies a bez ukládání IP; jednotlivé události se po 90 dnech agregují a mažou, malé skupiny pod prahem 5 se nezveřejňují. Otisk IP pro denní unikátní připojení jen se souhlasem, nejvýš 48 hodin.</li>
           <li><strong>Licenční klíč instalace</strong> (pseudonymní ID instalace) — oprávněný zájem (čl. 6 odst. 1 písm. f) GDPR); smazání v nastavení nebo po 180 dnech bez spojení.</li>
           <li><strong>Záznamy hovorů odeslané rodičem</strong> — souhlas pro jedno odeslání, anonymizované; nejdéle 180 dní.</li>
           <li><strong>Dary</strong> — údaje z bankovního převodu jen k evidenci podpory a zákonným povinnostem.</li>
+          <li><strong>Našeptávač adresy (Geoapify)</strong> — jen po výslovném zapnutí rodičem v nastavení adresy se rozepsaný text adresy posílá přes náš server službě Geoapify (EU endpoint), která vrátí návrhy; bez zapnutí se nic neposílá a adresa se píše ručně. Jméno dítěte ani ID účtu se neposílají, dotaz u nás neukládáme. Právní základ: souhlas (čl. 6 odst. 1 písm. a) GDPR), odvolatelný vypnutím našeptávače (Podmínky, bod 9.16).</li>
           <li><strong>Písmo Nunito</strong> — je součástí aplikace (self-host), nenačítá se z Google Fonts a prohlížeč kvůli němu Googlu nic neposílá (Podmínky, bod 17.2); <strong>ARASAAC</strong> — jen po volbě rodiče, jen obecné klíčové slovo (bod 17.1).</li>
         </ul>
         <h2>Příjemci a předání</h2>
-        <p>Příjemci jsou jen poskytovatelé AI zvolení rodičem, případně Google (přihlášení — zatím vypnuté; písmo se od Googlu nenačítá) a ARASAAC (piktogramy po volbě). Údaje se neprodávají a nepředávají pro reklamu. U poskytovatelů mimo EU/EHP platí jejich podmínky; kde to Podmínky říkají, trénování modelů není ověřené.</p>
+        <p>Příjemci jsou jen poskytovatelé AI zvolení rodičem, případně Google (přihlášení — zatím vypnuté; písmo se od Googlu nenačítá) ARASAAC (piktogramy po volbě) a Geoapify (našeptávač adresy jen po zapnutí rodičem). Údaje se neprodávají a nepředávají pro reklamu. U poskytovatelů mimo EU/EHP platí jejich podmínky; kde to Podmínky říkají, trénování modelů není ověřené.</p>
         <h2>Práva a stížnost</h2>
-        <p>Máte právo na přístup, opravu, výmaz, omezení, přenositelnost a námitku (čl. 12–22 GDPR) a právo souhlas kdykoli odvolat. Export a smazání účtu i dat jsou přímo v nastavení aplikace. Žádost vyřídíme do 1 měsíce. Stížnost lze podat u Úřadu pro ochranu osobních údajů (uoou.gov.cz), na Slovensku u Úradu na ochranu osobných údajov SR (ozpdp.sk). Automatizované rozhodování ani profilování s právními účinky aplikace neprovádí.</p>
+        <p>Máte právo na přístup, opravu, výmaz, omezení, přenositelnost a námitku (čl. 12–22 GDPR) a právo souhlas kdykoli odvolat. Export účtu (včetně ticketů a podnětů vázaných na e-mail a členství v organizacích) a smazání účtu i dat jsou přímo v nastavení aplikace. Převod profilů dětí mezi učitelem a správcem školy je dočasně vypnutý do právní revize; bez něj se profily nekopírují a zůstávají na účtu učitele. Žádost vyřídíme do 1 měsíce. Stížnost lze podat u Úřadu pro ochranu osobních údajů (uoou.gov.cz), na Slovensku u Úradu na ochranu osobných údajov SR (ozpdp.sk). Automatizované rozhodování ani profilování s právními účinky aplikace neprovádí.</p>
         <p class="back-row"><a class="btn outline" href="index.html">← Zpět na prezentaci</a></p>
       </div>
     </section>
@@ -104,7 +105,7 @@
 
   <footer class="footer">
     <div class="wrap">
-      <p><img class="footer-sam" src="images/sam-mascot.svg" alt="" aria-hidden="true" width="36" height="34" loading="lazy"> <strong>Bezpečně se Samem</strong> — práce studia Synthesis, součást projektu „Táta má právo". Webová verze 1.20.3 beta.</p>
+      <p><img class="footer-sam" src="images/sam-mascot.svg" alt="" aria-hidden="true" width="36" height="34" loading="lazy"> <strong>Bezpečně se Samem</strong> — práce studia Synthesis, součást projektu „Táta má právo". Webová verze 1.20.9 beta.</p>
       <p><a href="/app/?lang=cs">Otevřít aplikaci</a> · <a href="stahnout.html">Stáhnout</a> · <a href="pisnicky.html">Písničky</a>
         <a href="tisk.html">Tisk</a> · <a href="https://github.com/jirisar7-eng/bezpecne-se-samem">GitHub</a> · <a href="podminky.html">Podmínky užití</a> · <a href="kontakt.html">Kontakt</a></p>
       <p>Sponzoři: <a href="sponzori.html">ALGOTECH a.s. · VEDOS Internet, a.s. · FORPSI</a> · <a href="https://tatovacesta.cz/">Táta má právo</a></p>
@@ -113,5 +114,6 @@
   </footer>
 
   <script src="script.js"></script>
+  <script src="cms.js" defer></script>
 </body>
 </html>

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>E-smlouva dobrovolníka — Bezpečně se Samem</title>
-  <meta name="description" content="Bezpečně se Samem je zdarma a bez reklam. Dobrovolná podpora pomáhá dalšímu vývoji aplikací pro děti.">
+  <meta name="description" content="E-smlouva dobrovolníka Bezpečně se Samem: podmínky dobrovolnické spolupráce.">
 
   <!-- ikony a sdílení -->
   <link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
@@ -19,15 +19,15 @@
   <meta property="og:type" content="website">
   <meta property="og:locale" content="cs_CZ">
   <meta property="og:site_name" content="Bezpečně se Samem">
-  <meta property="og:title" content="Podpora vývoje — Bezpečně se Samem">
-  <meta property="og:description" content="Bezpečně se Samem je zdarma a bez reklam. Dobrovolná podpora pomáhá dalšímu vývoji aplikací pro děti.">
+  <meta property="og:title" content="E-smlouva dobrovolníka — Bezpečně se Samem">
+  <meta property="og:description" content="E-smlouva dobrovolníka Bezpečně se Samem: podmínky dobrovolnické spolupráce.">
   <meta property="og:url" content="https://zachranar.tatovacesta.cz/e-smlouva-dobrovolnika.html">
   <meta property="og:image" content="https://zachranar.tatovacesta.cz/og-image.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Podpora vývoje — Bezpečně se Samem">
-  <meta name="twitter:description" content="Bezpečně se Samem je zdarma a bez reklam. Dobrovolná podpora pomáhá dalšímu vývoji aplikací pro děti.">
+  <meta name="twitter:title" content="E-smlouva dobrovolníka — Bezpečně se Samem">
+  <meta name="twitter:description" content="E-smlouva dobrovolníka Bezpečně se Samem: podmínky dobrovolnické spolupráce.">
   <meta name="twitter:image" content="https://zachranar.tatovacesta.cz/og-image.png">
   <link rel="stylesheet" href="styles.css">
   <link rel="alternate" hreflang="cs" href="https://zachranar.tatovacesta.cz/e-smlouva-dobrovolnika.html">
@@ -41,7 +41,7 @@
       <a class="brand" href="index.html">
         <span class="brand-mark"><img src="images/sam-mascot.svg" alt="Sam, maskot programu Bezpečně se Samem" width="44" height="42"></span>
         <span class="brand-name">Bezpečně se Samem</span>
-        <span class="brand-ver">web 1.20.3 beta</span>
+        <span class="brand-ver">web 1.20.10 beta</span>
       </a>
       <div class="lang-switch" role="group" aria-label="Jazyk / Jazyk"><a href="e-smlouva-dobrovolnika.html" data-lang="cs" class="active" aria-current="true">CZ</a><a href="sk/e-smlouva-dobrovolnika.html" data-lang="sk" hreflang="sk">SK</a></div>
       <a class="account-btn" href="/app/?ucet=1&lang=cs">Přihlásit / Registrace</a>
@@ -70,12 +70,13 @@
   </header>
   <main id="obsah" tabindex="-1"><section class="section"><div class="wrap">
 <h1>E-smlouva dobrovolníka</h1>
-<p class="section-lead">Kodex a dohodu o dobrovolnické spolupráci uzavírá přihlášený účet s ověřeným e-mailem. Server eviduje verzi a otisk znění, čas souhlasu a jednosměrný otisk IP adresy (IP sama se neukládá). Podání je celé online — nic se netiskne ani neposílá poštou. Po podání přijde potvrzení e-mailem na adresu účtu (verze, čas a otisk znění) a stav e-smlouvy vidíte kdykoli na této stránce.</p>
+<p class="section-lead">Kodex a dohodu o dobrovolnické spolupráci uzavírá přihlášený účet s ověřeným e-mailem. Server eviduje verzi a otisk znění, čas souhlasu a jednosměrný otisk IP adresy (IP sama se neukládá). Podání je celé online — nic se netiskne ani neposílá poštou. Po podání e-smlouva čeká na schválení administrátorem dobrovolníků — aktivní je až po schválení a teprve pak lze získat dobrovolnickou roli. Potvrzení podání i rozhodnutí přijde e-mailem na adresu účtu a stav vidíte kdykoli na této stránce.</p>
 <p><strong>Návrh znění. Právní platnost e-smlouvy musí potvrdit advokát.</strong></p>
 <p id="vol-login" hidden>Nejste přihlášeni. <a class="btn primary" href="/app/?ucet=1&lang=cs">Přihlásit se v aplikaci</a></p>
 <div id="vol-app" hidden>
 <p>Účet: <strong id="vol-email"></strong></p>
 <p id="vol-state" role="status"></p>
+<p id="vol-badge" hidden></p>
 <h2>Dobrovolnický kodex</h2>
 <pre id="vol-codex" style="white-space:pre-wrap"></pre>
 <h2>Dohoda o dobrovolnické spolupráci</h2>
@@ -96,7 +97,7 @@
 </div></section></main>
   <footer class="footer">
     <div class="wrap">
-      <p><img class="footer-sam" src="images/sam-mascot.svg" alt="" aria-hidden="true" width="36" height="34" loading="lazy"> <strong>Bezpečně se Samem</strong> — práce studia Synthesis, součást projektu „Táta má právo". Webová verze 1.20.3 beta.</p>
+      <p><img class="footer-sam" src="images/sam-mascot.svg" alt="" aria-hidden="true" width="36" height="34" loading="lazy"> <strong>Bezpečně se Samem</strong> — práce studia Synthesis, součást projektu „Táta má právo". Webová verze 1.20.9 beta.</p>
       <p><a href="/app/?lang=cs">Otevřít aplikaci</a> · <a href="stahnout.html">Stáhnout</a> · <a href="pisnicky.html">Písničky</a>
         <a href="tisk.html">Tisk</a> · <a href="https://github.com/jirisar7-eng/bezpecne-se-samem">GitHub</a> · <a href="podminky.html">Podmínky užití</a> · <a href="kontakt.html">Kontakt</a></p>
       <p>Sponzoři: <a href="sponzori.html">ALGOTECH a.s. · VEDOS Internet, a.s. · FORPSI</a> · <a href="https://tatovacesta.cz/">Táta má právo</a></p>
@@ -107,9 +108,9 @@
   
 <script>
 (function(){
-var LANG="cs", T={"title": "E-smlouva dobrovolníka — Bezpečně se Samem", "h1": "E-smlouva dobrovolníka", "lead": "Kodex a dohodu o dobrovolnické spolupráci uzavírá přihlášený účet s ověřeným e-mailem. Server eviduje verzi a otisk znění, čas souhlasu a jednosměrný otisk IP adresy (IP sama se neukládá). Podání je celé online — nic se netiskne ani neposílá poštou. Po podání přijde potvrzení e-mailem na adresu účtu (verze, čas a otisk znění) a stav e-smlouvy vidíte kdykoli na této stránce.", "legal": "Návrh znění. Právní platnost e-smlouvy musí potvrdit advokát.", "login": "Nejste přihlášeni.", "loginBtn": "Přihlásit se v aplikaci", "account": "Účet", "codex": "Dobrovolnický kodex", "agreement": "Dohoda o dobrovolnické spolupráci", "consent": "Přečetl/a jsem si kodex i dohodu a výslovně s nimi souhlasím.", "accept": "Uzavřít e-smlouvu", "revoke": "Odvolat souhlas a ukončit spolupráci", "txt": "Stáhnout kopii (TXT)", "pdf": "Stáhnout kopii (PDF)", "active": "E-smlouva je aktivní", "revoked": "Souhlas byl odvolán", "none": "E-smlouva zatím není uzavřená.", "version": "Verze", "accepted": "Souhlas udělen (UTC)", "revokedAt": "Odvoláno (UTC)", "hash": "Otisk znění (SHA-256)", "err": "Něco se nepovedlo. Zkuste to prosím znovu.", "done": "Hotovo.", "emailSent": "E-smlouva je podaná online. Potvrzení jsme poslali e-mailem na adresu vašeho účtu.", "emailNotSent": "E-smlouva je podaná online a platí. Potvrzovací e-mail se nepodařilo odeslat — stav i kopii najdete na této stránce.", "back": "Zpět na dobrovolníky"};
+var LANG="cs", T={"title": "E-smlouva dobrovolníka — Bezpečně se Samem", "h1": "E-smlouva dobrovolníka", "lead": "Kodex a dohodu o dobrovolnické spolupráci uzavírá přihlášený účet s ověřeným e-mailem. Server eviduje verzi a otisk znění, čas souhlasu a jednosměrný otisk IP adresy (IP sama se neukládá). Podání je celé online — nic se netiskne ani neposílá poštou. Po podání e-smlouva čeká na schválení administrátorem dobrovolníků — aktivní je až po schválení a teprve pak lze získat dobrovolnickou roli. Potvrzení podání i rozhodnutí přijde e-mailem na adresu účtu a stav vidíte kdykoli na této stránce.", "legal": "Návrh znění. Právní platnost e-smlouvy musí potvrdit advokát.", "login": "Nejste přihlášeni.", "loginBtn": "Přihlásit se v aplikaci", "account": "Účet", "codex": "Dobrovolnický kodex", "agreement": "Dohoda o dobrovolnické spolupráci", "consent": "Přečetl/a jsem si kodex i dohodu a výslovně s nimi souhlasím.", "accept": "Uzavřít e-smlouvu", "revoke": "Odvolat souhlas a ukončit spolupráci", "txt": "Stáhnout kopii (TXT)", "pdf": "Stáhnout kopii (PDF)", "active": "E-smlouva je schválená a aktivní", "pending": "E-smlouva čeká na schválení administrátorem dobrovolníků. Zatím není aktivní.", "rejected": "E-smlouva byla administrátorem zamítnuta a není aktivní. Můžete ji podat znovu.", "revoked": "Souhlas byl odvolán", "none": "E-smlouva zatím není uzavřená.", "decidedAt": "Rozhodnuto (UTC)", "reason": "Důvod zamítnutí", "version": "Verze", "accepted": "Souhlas udělen (UTC)", "revokedAt": "Odvoláno (UTC)", "hash": "Otisk znění (SHA-256)", "err": "Něco se nepovedlo. Zkuste to prosím znovu.", "done": "Hotovo.", "emailSent": "E-smlouva je podaná online a čeká na schválení administrátorem. Potvrzení jsme poslali e-mailem na adresu vašeho účtu.", "emailNotSent": "E-smlouva je podaná online a čeká na schválení administrátorem. Potvrzovací e-mail se nepodařilo odeslat — stav i kopii najdete na této stránce.", "back": "Zpět na dobrovolníky"};
 var token=null; try{token=localStorage.getItem("mz_server_session");}catch(e){}
-var docs=null, agreement=null;
+var docs=null, agreement=null, badge=null;
 function el(id){return document.getElementById(id);}
 function status(m){el("vol-status").textContent=m;}
 async function api(path, opts){
@@ -123,21 +124,26 @@ function render(){
   el("vol-codex").textContent=docs.codex;
   el("vol-agreement").textContent=docs.agreement;
   var state=T.none;
-  if(agreement&&agreement.active) state=T.active;
-  else if(agreement) state=T.revoked;
+  if(agreement&&agreement.revokedAt) state=T.revoked;
+  else if(agreement&&agreement.active) state=T.active;
+  else if(agreement&&agreement.status==="rejected") state=T.rejected+(agreement.decisionReason?" "+T.reason+": "+agreement.decisionReason:"");
+  else if(agreement) state=T.pending;
   el("vol-state").textContent=state;
+  var badgeEl=el("vol-badge");
+  if(badge){badgeEl.hidden=false;badgeEl.textContent=(LANG==="sk"?"Štítok roly: ":"Štítek role: ")+(LANG==="sk"?badge.labelSk:badge.labelCs)+(LANG==="sk"?" · Dobrovoľnícka práca beží v Controlu podľa vašich oprávnení; komunikácia s používateľmi len cez tickety.":" · Dobrovolnická práce běží v Controlu podle vašich oprávnění; komunikace s uživateli jen přes tickety.");}
+  else badgeEl.hidden=true;
   var meta=T.version+": "+docs.version+" · "+T.hash+": "+docs.documentHash;
-  if(agreement) meta+=" · "+T.accepted+": "+agreement.acceptedAt+(agreement.revokedAt?" · "+T.revokedAt+": "+agreement.revokedAt:"");
+  if(agreement) meta+=" · "+T.accepted+": "+agreement.acceptedAt+(agreement.decidedAt?" · "+T.decidedAt+": "+agreement.decidedAt:"")+(agreement.revokedAt?" · "+T.revokedAt+": "+agreement.revokedAt:"");
   el("vol-meta").textContent=meta;
-  el("vol-accept-form").hidden=!!(agreement&&agreement.active);
-  el("vol-revoke").hidden=!(agreement&&agreement.active);
+  el("vol-accept-form").hidden=!!(agreement&&!agreement.revokedAt&&agreement.status!=="rejected");
+  el("vol-revoke").hidden=!(agreement&&!agreement.revokedAt&&agreement.status!=="rejected");
   el("vol-txt").hidden=!agreement; el("vol-pdf").hidden=!agreement;
 }
 async function load(){
   if(!token){el("vol-login").hidden=false; return;}
   try{
     var data=await api("/api/volunteer/agreement?lang="+LANG);
-    docs=data.documents; agreement=data.agreement;
+    docs=data.documents; agreement=data.agreement; badge=data.volunteerBadge||null;
     el("vol-email").textContent=data.email;
     el("vol-app").hidden=false; render();
   }catch(e){ el("vol-login").hidden=false; }
@@ -172,5 +178,6 @@ el("vol-pdf").addEventListener("click",function(){download("pdf");});
 load();
 })();
 </script>
+  <script src="cms.js" defer></script>
 </body>
 </html>

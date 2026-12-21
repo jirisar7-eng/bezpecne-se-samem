@@ -391,3 +391,75 @@ main, header, footer, .topbar, .footer { position: relative; z-index: 1; }
   :focus-visible { outline: 3px solid Highlight !important; outline-offset: 2px; }
   .card, .btn, button, input, select, textarea { border: 1px solid ButtonText !important; }
 }
+
+/* Formulář nabídky pomoci dobrovolníka (14. 12. 2026): moderní karta
+   v designu aplikace — plná šířka, dotykové plochy min. 56 px,
+   výběr oblasti a času jako radio-karty, souhlasy jako velké
+   klikací karty, kroky co bude následovat, chybové stavy. */
+.volform { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; box-shadow: var(--shadow); padding: 16px; margin: 10px 0 14px; }
+.volform-head { display: flex; gap: 12px; align-items: center; margin-bottom: 12px; }
+.volform-head img { width: 52px; height: auto; flex-shrink: 0; }
+.volform-head h2 { margin: 0 0 2px; }
+.volform-head p { margin: 0; color: var(--muted); }
+.vol-steps { display: grid; gap: 8px; margin: 0 0 16px; padding: 0; list-style: none; }
+@media (min-width: 640px) { .vol-steps { grid-template-columns: repeat(3, 1fr); } }
+.vol-steps li { display: flex; gap: 9px; align-items: flex-start; background: var(--surface-soft); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; font-weight: 600; }
+.vol-steps .n { flex-shrink: 0; width: 26px; height: 26px; border-radius: 50%; background: var(--blue); color: #fff; font-weight: 800; display: flex; align-items: center; justify-content: center; }
+.vol-field { margin-bottom: 14px; }
+.vol-field > label, .vol-field legend { display: block; font-weight: 800; margin-bottom: 6px; }
+.vol-hint { color: var(--muted); font-size: 13.5px; margin: -2px 0 7px; }
+.volform input[type="text"], .volform input[type="email"], .volform textarea {
+  width: 100%; min-height: 56px; padding: 12px 14px; font: inherit; font-size: 16px;
+  color: var(--ink); background: var(--surface-soft); border: 1.5px solid var(--border);
+  border-radius: var(--radius); }
+.volform textarea { min-height: 120px; resize: vertical; }
+.volform input:focus, .volform textarea:focus { outline: none; border-color: var(--blue); background: var(--surface); box-shadow: 0 0 0 3px var(--blue-soft); }
+.volform [aria-invalid="true"] { border-color: var(--danger); }
+.vol-choices { display: grid; gap: 8px; border: 0; padding: 0; margin: 0 0 14px; }
+.vol-choices legend { float: left; width: 100%; font-weight: 800; margin-bottom: 8px; }
+@media (min-width: 640px) { .vol-choices { grid-template-columns: 1fr 1fr; } .vol-choices.three { grid-template-columns: repeat(3, 1fr); } }
+.vol-choice { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 10px 14px;
+  background: var(--surface-soft); border: 1.5px solid var(--border); border-radius: var(--radius);
+  font-weight: 700; cursor: pointer; transition: border-color 0.15s ease, background-color 0.15s ease; }
+.vol-choice input { width: 22px; height: 22px; flex-shrink: 0; accent-color: var(--blue); }
+.vol-choice:has(input:checked) { border-color: var(--blue); background: var(--blue-soft); }
+.vol-choice:has(input:focus-visible) { outline: 2px solid var(--blue); outline-offset: 2px; }
+.vol-consent { display: flex; gap: 12px; align-items: flex-start; min-height: 56px; padding: 12px 14px;
+  background: var(--surface-soft); border: 1.5px solid var(--border); border-radius: var(--radius);
+  cursor: pointer; margin-bottom: 10px; }
+.vol-consent input { width: 24px; height: 24px; flex-shrink: 0; margin-top: 1px; accent-color: var(--blue); }
+.vol-consent:has(input:checked) { border-color: var(--blue); background: var(--blue-soft); }
+.vol-consent:has(input:focus-visible) { outline: 2px solid var(--blue); outline-offset: 2px; }
+.vol-submit { width: 100%; min-height: 56px; font-size: 16px; justify-content: center; }
+.vol-status { margin-top: 12px; border-radius: var(--radius); padding: 12px 14px; font-weight: 700; }
+.vol-status:empty { display: none; }
+.vol-status.ok { background: var(--blue-soft); color: var(--blue-dark); border: 1px solid var(--blue); }
+.vol-status.err { background: var(--coral-soft); color: var(--danger); border: 1px solid var(--danger); }
+
+/* Tisk webu (16. 12. 2026, P3 WEB-0005/0006): na papír jen obsah.
+   Bez hlavičky, navigace, patičky, cookies lišty, tlačítek,
+   přehrávačů a vánoční dekorace; A4, světlé pozadí i v tmavém
+   režimu prohlížeče, karty se nelámou uprostřed, odkazy černé. */
+@media print {
+  @page { size: A4 portrait; margin: 14mm; }
+  html, body { background: #fff !important; color: #000 !important; }
+  body { font-size: 12pt; padding-bottom: 0 !important; }
+  body.christmas::before, body.christmas::after { display: none !important; }
+  .topbar, .footer, .cookie-banner, .skip, .nav-toggle, .mainnav,
+  .lang-switch, .account-btn, .cta-row, .btn, button, audio, video,
+  .back-top, .xmas-toggle, .cookie-settings-link, form { display: none !important; }
+  .wrap, .wrap.narrow, .narrow { max-width: none; padding: 0; }
+  .section, .section.alt, .hero { background: #fff !important; padding: 0 0 10pt; }
+  .card, .hero-card, .callout { background: #fff !important; color: #000 !important;
+    box-shadow: none !important; border: 1px solid #999; break-inside: avoid; }
+  h1, h2, h3 { color: #000 !important; break-after: avoid; }
+  p, li { orphans: 3; widows: 3; }
+  a { color: #000 !important; text-decoration: underline; }
+  a[href^="http"]::after { content: " (" attr(href) ")"; font-size: 10pt; word-break: break-all; }
+  .pdf-row { break-inside: avoid; }
+  .pdf-thumb { max-width: 90px; height: auto; }
+  img { max-width: 100%; }
+  .provider-table { display: table; font-size: 10pt; }
+  details { break-inside: avoid; }
+  details > *:not(summary) { display: block; }
+}

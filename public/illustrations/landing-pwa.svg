@@ -13,6 +13,6 @@
     <circle cx="120" cy="73.1" r="16.8" fill="#FFD9B3"/>
     <path d="M103.2 68.9 A16.8 16.8 0 0 1 136.8 68.9 Z" fill="#2B6CB0"/>
     <path d="M101.1 108.8 Q120 89.9 138.9 108.8 Z" fill="#2B6CB0"/>
-    <rect x="84.3" y="110.9" width="71.4" height="31.5" rx="15.75" fill="#1F7A68"/><text x="120" y="134.0" font-family="DejaVu Sans, sans-serif" font-size="21.0" font-weight="bold" fill="#FFFFFF" text-anchor="middle" stroke="none">WEB</text>
+    <rect x="84.3" y="110.9" width="71.4" height="31.5" rx="15.75" fill="#1F7A68"/><text x="120" y="134.0" font-family="DejaVu Sans, sans-serif" font-size="21.0" font-weight="bold" fill="#FFFFFF" text-anchor="middle" stroke="none">PWA</text>
   </g>
 </svg>

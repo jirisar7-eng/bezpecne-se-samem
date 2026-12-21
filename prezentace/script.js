@@ -342,7 +342,7 @@
 // kill-switch starého SW a aplikace na /app/ má vlastní SW se
 // scope /app/; kořenový SW by s ní kolidoval.
 (function () {
-  var SITE_VERSION = "1.20.3";
+  var SITE_VERSION = "1.20.6";
   var CHECK_MS = 15 * 60 * 1000;
   var formDirty = false;
   var updateReady = false;
@@ -468,3 +468,202 @@ document.addEventListener("click", function (e) {
   if (out) out.textContent = text;
   b.remove();
 });
+
+// Chat se Sofií (AI asistentka) — jen pro dospělé návštěvníky.
+// Widget se ukáže, jen když je přepínač sofieChat účinně zapnutý
+// (GET /api/features); vypnutý = žádný prvek na stránce.
+// Konverzace žije jen v paměti stránky, nikam se neukládá.
+(function () {
+  var sk = (document.documentElement.lang || "").indexOf("sk") === 0;
+  var T = sk ? {
+    open: "Chat so Sofiou (AI)",
+    title: "Sofie — AI asistentka",
+    close: "Zavrieť chat",
+    notice: "Som AI asistentka projektu, nie človek ani dispečer. Chat je len pre dospelých a odpovedám len o projekte Bezpečne so Samom a tomto webe. Nepíšte sem osobné údaje, zvlášť nie údaje detí. Konverzácia sa neukladá.",
+    emergency: "V núdzi volajte skutočnú 112.",
+    consent: "Som dospelý/á a súhlasím so spracovaním správy AI asistentkou.",
+    placeholder: "Opýtajte sa na projekt…",
+    send: "Odoslať",
+    thinking: "Sofie píše…",
+    needConsent: "Najprv prosím potvrďte, že ste dospelý/á a súhlasíte so spracovaním správy.",
+    fail: "Správu sa teraz nepodarilo odoslať. Skúste to prosím o chvíľu znova, alebo nám napíšte cez kontaktný formulár.",
+    disabled: "Chat so Sofiou je dočasne vypnutý.",
+    more: "Viac na tejto stránke webu"
+  } : {
+    open: "Chat se Sofií (AI)",
+    title: "Sofie — AI asistentka",
+    close: "Zavřít chat",
+    notice: "Jsem AI asistentka projektu, ne člověk ani dispečer. Chat je jen pro dospělé a odpovídám jen o projektu Bezpečně se Samem a tomto webu. Nepište sem osobní údaje, zvlášť ne údaje dětí. Konverzace se neukládá.",
+    emergency: "V nouzi volejte skutečnou 112.",
+    consent: "Jsem dospělý/á a souhlasím se zpracováním zprávy AI asistentkou.",
+    placeholder: "Zeptejte se na projekt…",
+    send: "Odeslat",
+    thinking: "Sofie píše…",
+    needConsent: "Nejdřív prosím potvrďte, že jste dospělý/á a souhlasíte se zpracováním zprávy.",
+    fail: "Zprávu se teď nepodařilo odeslat. Zkuste to prosím za chvíli znovu, nebo nám napište přes kontaktní formulář.",
+    disabled: "Chat se Sofií je dočasně vypnutý.",
+    more: "Více na této stránce webu"
+  };
+
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text) n.textContent = text;
+    return n;
+  }
+
+  function init() {
+    var style = el("style");
+    style.textContent =
+      ".sofie-chat-btn{position:fixed;right:16px;bottom:16px;z-index:9998;background:#146c55;color:#fff;border:0;border-radius:999px;padding:14px 20px;font:inherit;font-weight:700;cursor:pointer;box-shadow:0 4px 18px rgba(0,0,0,.25);min-height:56px}" +
+      ".sofie-chat-btn:focus-visible,.sofie-chat-panel button:focus-visible,.sofie-chat-panel input:focus-visible,.sofie-chat-panel textarea:focus-visible{outline:3px solid #f2b705;outline-offset:2px}" +
+      ".sofie-chat-panel{position:fixed;right:16px;bottom:16px;z-index:9999;width:min(380px,calc(100vw - 32px));max-height:min(640px,calc(100vh - 32px));display:flex;flex-direction:column;background:#fff;color:#17352c;border:1px solid #d7e5dd;border-radius:16px;box-shadow:0 8px 32px rgba(0,0,0,.3);font:inherit}" +
+      ".sofie-chat-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;border-bottom:1px solid #d7e5dd;font-weight:800}" +
+      ".sofie-chat-close{background:none;border:0;font:inherit;font-size:22px;cursor:pointer;padding:6px 10px}" +
+      ".sofie-chat-notice{padding:12px 16px;background:#eef5f1;font-size:15px;line-height:1.45}" +
+      ".sofie-chat-notice a{color:#b3261e;font-weight:700}" +
+      ".sofie-chat-msgs{padding:12px 16px;overflow-y:auto;display:flex;flex-direction:column;gap:10px;min-height:120px}" +
+      ".sofie-chat-msg{max-width:88%;padding:10px 12px;border-radius:14px;line-height:1.45;white-space:pre-wrap;word-break:break-word}" +
+      ".sofie-chat-msg.user{align-self:flex-end;background:#146c55;color:#fff}" +
+      ".sofie-chat-msg.sofie{align-self:flex-start;background:#eef5f1}" +
+      ".sofie-chat-msg a{display:block;margin-top:8px;color:#146c55;font-weight:700}" +
+      ".sofie-chat-consent{display:flex;gap:10px;align-items:flex-start;padding:10px 16px;font-size:15px;line-height:1.4}" +
+      ".sofie-chat-consent input{width:22px;height:22px;flex:none;margin-top:1px}" +
+      ".sofie-chat-form{display:flex;gap:10px;padding:12px 16px;border-top:1px solid #d7e5dd}" +
+      ".sofie-chat-form textarea{flex:1;font:inherit;padding:10px;border:1px solid #b9d2c6;border-radius:12px;resize:none;min-height:48px}" +
+      ".sofie-chat-send{background:#146c55;color:#fff;border:0;border-radius:12px;padding:0 18px;font:inherit;font-weight:700;cursor:pointer;min-height:48px}" +
+      ".sofie-chat-send[disabled]{opacity:.55;cursor:wait}" +
+      "@media (prefers-reduced-motion:no-preference){.sofie-chat-panel{transition:opacity .15s}}";
+    document.head.appendChild(style);
+
+    var btn = el("button", "sofie-chat-btn", T.open);
+    btn.type = "button";
+    btn.setAttribute("aria-haspopup", "dialog");
+    document.body.appendChild(btn);
+
+    var panel = null;
+    var history = []; // jen paměť stránky, žádné úložiště
+
+    function addMsg(cls, text, links) {
+      var box = panel.querySelector(".sofie-chat-msgs");
+      var msg = el("div", "sofie-chat-msg " + cls, text);
+      (links || []).forEach(function (l) {
+        if (l && typeof l.href === "string" && /^\/(?!\/)/.test(l.href)) {
+          var a = el("a", null, T.more);
+          a.href = l.href;
+          msg.appendChild(a);
+        }
+      });
+      box.appendChild(msg);
+      box.scrollTop = box.scrollHeight;
+      return msg;
+    }
+
+    function openPanel() {
+      if (panel) { panel.hidden = false; btn.hidden = true; panel.querySelector("textarea").focus(); return; }
+      panel = el("section", "sofie-chat-panel");
+      panel.setAttribute("role", "dialog");
+      panel.setAttribute("aria-label", T.title);
+      var head = el("div", "sofie-chat-head");
+      head.appendChild(el("span", null, T.title));
+      var close = el("button", "sofie-chat-close", "✕");
+      close.type = "button";
+      close.setAttribute("aria-label", T.close);
+      close.addEventListener("click", function () {
+        panel.hidden = true;
+        btn.hidden = false;
+        btn.focus();
+      });
+      head.appendChild(close);
+      panel.appendChild(head);
+
+      var notice = el("div", "sofie-chat-notice", T.notice + " ");
+      var tel = el("a", null, T.emergency);
+      tel.href = "tel:112";
+      notice.appendChild(tel);
+      panel.appendChild(notice);
+
+      var msgs = el("div", "sofie-chat-msgs");
+      msgs.setAttribute("aria-live", "polite");
+      panel.appendChild(msgs);
+
+      var consentLabel = el("label", "sofie-chat-consent");
+      var consent = document.createElement("input");
+      consent.type = "checkbox";
+      consentLabel.appendChild(consent);
+      consentLabel.appendChild(el("span", null, T.consent));
+      panel.appendChild(consentLabel);
+
+      var form = el("form", "sofie-chat-form");
+      var input = document.createElement("textarea");
+      input.rows = 2;
+      input.maxLength = 1000;
+      input.placeholder = T.placeholder;
+      input.setAttribute("aria-label", T.placeholder);
+      var send = el("button", "sofie-chat-send", T.send);
+      send.type = "submit";
+      form.appendChild(input);
+      form.appendChild(send);
+      panel.appendChild(form);
+      document.body.appendChild(panel);
+      btn.hidden = true;
+      input.focus();
+
+      panel.addEventListener("keydown", function (e) {
+        if (e.key === "Escape") { close.click(); }
+      });
+
+      form.addEventListener("submit", function (e) {
+        e.preventDefault();
+        var text = input.value.trim();
+        if (!text) return;
+        if (!consent.checked) { addMsg("sofie", T.needConsent); consent.focus(); return; }
+        addMsg("user", text);
+        input.value = "";
+        send.disabled = true;
+        var thinking = addMsg("sofie", T.thinking);
+        fetch("/api/sofie/chat", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            message: text,
+            language: sk ? "sk" : "cs",
+            adultConfirmed: true,
+            consent: true,
+            history: history.slice(-8)
+          })
+        }).then(function (res) {
+          return res.json().catch(function () { return null; }).then(function (body) {
+            return { status: res.status, body: body };
+          });
+        }).then(function (r) {
+          thinking.remove();
+          if (r.body && r.body.ok && typeof r.body.reply === "string") {
+            addMsg("sofie", r.body.reply, r.body.links);
+            history.push({ role: "user", text: text });
+            history.push({ role: "assistant", text: r.body.reply });
+          } else if (r.body && r.body.code === "feature_disabled") {
+            addMsg("sofie", T.disabled);
+            panel.remove(); panel = null; btn.remove();
+          } else {
+            addMsg("sofie", (r.body && r.body.error) || T.fail);
+          }
+        }).catch(function () {
+          thinking.remove();
+          addMsg("sofie", T.fail);
+        }).then(function () {
+          if (panel) { send.disabled = false; input.focus(); }
+        });
+      });
+    }
+
+    btn.addEventListener("click", openPanel);
+  }
+
+  fetch("/api/features", { cache: "no-store" })
+    .then(function (res) { return res.ok ? res.json() : null; })
+    .then(function (body) {
+      if (body && body.flags && body.flags.sofieChat === true) init();
+    })
+    .catch(function () { /* bez ověření přepínače widget nevznikne */ });
+})();
